@@ -14,6 +14,7 @@ A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts 
 - **Achievements**: badges for sessions, levels passed, reps in one set, total reps, consistency and time of day, each with the date it was earned.
 - **History** with date, time, total reps and duration. Personal record and max test.
 - **Pick your start day**: tap a day in the plan list, then *Start from day X*. *Jump to day* in Settings does the same.
+- **Training calendar**: every plan day shows its planned date, with rest days between sessions (Mon · Wed · Fri by default for the classic plan; every other day, Tue · Thu · Sat, Sun · Tue · Thu or every day under Settings → Training days). Completed days show the date they were done, and the dates move forward if you skip a session.
 - **Colour themes**: red, yellow, green or blue, under Settings.
 - **Layout**: bottom bar with History, Workout and Me. Settings sit behind the gear in the header.
 - **Voice counting and beeps** through the phone's built-in speech engine, plus a screen wake lock during workouts.

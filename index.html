@@ -63,6 +63,8 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .plan li.past{color:var(--mute);text-decoration:line-through}
 .plan li.now{background:var(--acc);color:#1a0d08}.plan li.now span{color:#1a0d08!important}
 .plan li.st{font-weight:800;padding-top:14px}
+.plan li small{display:block;font-size:13px;color:var(--mute);text-decoration:none}
+.plan li.now small{color:#1a0d08}
 #histList{list-style:none;padding:0;margin:0 0 12px}
 #histList li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
 .set{display:grid;gap:14px;padding-bottom:16px}
@@ -149,6 +151,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
         <button role="radio" data-a="red" style="--c:#ff5a36" aria-label="Red"></button><button role="radio" data-a="yellow" style="--c:#ffc21a" aria-label="Yellow"></button><button role="radio" data-a="green" style="--c:#2fbf71" aria-label="Green"></button><button role="radio" data-a="blue" style="--c:#2f8cff" aria-label="Blue"></button>
       </div></div>
       <label for="planSel">Plan<select id="planSel"><option value="classic">Classic ladder</option><option value="month">30-day challenge</option></select></label>
+      <label for="schedSel">Training days<select id="schedSel"><option value="auto">Plan default</option><option value="eod">Every other day</option><option value="mwf">Mon · Wed · Fri</option><option value="tts">Tue · Thu · Sat</option><option value="stt">Sun · Tue · Thu</option><option value="daily">Every day</option></select></label>
       <label for="restSel">Rest between sets<select id="restSel"><option>20</option><option>25</option><option>30</option><option>45</option><option>60</option></select></label>
       <label for="liftRange">Lift angle to count: <b id="liftVal">45°</b><input id="liftRange" type="range" min="25" max="75" step="5"></label>
       <label for="voiceChk">Voice counting<input id="voiceChk" type="checkbox"></label>
@@ -447,8 +450,47 @@ function quit() { if (w) clearInterval(w.timer); w = null; releaseLock(); try { 
 
 // ---------- Home screen ----------
 function describe(p) { return p.rest ? 'Rest day' : p.test ? `Test: ${p.test} in a row` : p.sets.join('–'); }
+// ---------- Training calendar: planned dates with rest days between sessions ----------
+const SCHED = { eod: 'Every other day', mwf: 'Mon · Wed · Fri', tts: 'Tue · Thu · Sat', stt: 'Sun · Tue · Thu', daily: 'Every day' };
+const SCHED_DAYS = { mwf: [1, 3, 5], tts: [2, 4, 6], stt: [0, 2, 4] };
+function schedKey() { const k = st.settings.sched; return k && SCHED[k] ? k : (st.settings.plan === 'month' ? 'daily' : 'mwf'); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function nextSlot(d, k) { // first training date strictly after d
+  if (k === 'eod') return addDays(d, 2);
+  if (k === 'daily') return addDays(d, 1);
+  let x = addDays(d, 1);
+  while (!SCHED_DAYS[k].includes(x.getDay())) x = addDays(x, 1);
+  return x;
+}
+function firstSlot(k) {
+  const t = parseDay(today());
+  if (st.lastTrain === today()) return nextSlot(t, k);
+  if (k === 'eod' && st.lastTrain && daysBetween(st.lastTrain, today()) < 2) return addDays(parseDay(st.lastTrain), 2);
+  if (SCHED_DAYS[k] && !SCHED_DAYS[k].includes(t.getDay())) return nextSlot(t, k);
+  return t;
+}
+function schedule() {
+  const k = schedKey(), out = {};
+  if (st.day >= PLAN.length) return out;
+  let d = firstSlot(k);
+  for (let i = st.day; i < PLAN.length; i++) { out[i] = d; d = nextSlot(d, k); }
+  return out;
+}
+function doneDates() { // latest date each plan day was completed in the current plan
+  const out = {};
+  for (const h of st.history) if (h.plan === st.settings.plan && h.day != null && h.kind !== 'max' && !(h.day in out)) out[h.day] = h.date;
+  return out;
+}
+function fmtDate(d) {
+  if (typeof d === 'string') d = parseDay(d);
+  const o = { weekday: 'short', day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return d.toLocaleDateString('en-GB', o);
+}
+function relDate(d) { const n = daysBetween(today(), `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : fmtDate(d); }
 let pickDay = -1;
 function renderHome() {
+  const plan = schedule(), dd = doneDates();
   const done = st.day >= PLAN.length, p = PLAN[Math.min(st.day, PLAN.length - 1)];
   $('rec').textContent = st.record;
   $('dayLbl').textContent = done ? 'Plan complete' : `Day ${st.day + 1} of ${PLAN.length}`;
@@ -456,22 +498,23 @@ function renderHome() {
   $('planSum').textContent = PLANS[st.settings.plan].name;
   $('barFill').style.width = (Math.min(st.day, PLAN.length) / PLAN.length * 100) + '%';
   if (done) { $('nextLbl').textContent = 'You did it'; $('nextSets').textContent = '100 in a row'; $('nextTotal').textContent = 'Keep it up with a max test now and then.'; $('startBtn').textContent = 'Start over'; }
-  else if (p.rest) { $('nextLbl').textContent = 'Today'; $('nextSets').textContent = 'Rest day'; $('nextTotal').textContent = 'Recover before the final test.'; $('startBtn').textContent = 'Rest day done'; }
+  else if (p.rest) { $('nextLbl').textContent = 'Rest day'; $('nextSets').textContent = 'Rest day'; $('nextTotal').textContent = 'Recover before the final test.'; $('startBtn').textContent = 'Rest day done'; }
   else if (p.test) { $('nextLbl').textContent = 'Next test'; $('nextSets').textContent = `${p.test} in a row`; $('nextTotal').textContent = 'One set, no breaks'; $('startBtn').textContent = 'Start test'; }
   else { $('nextLbl').textContent = 'Next training'; $('nextSets').textContent = p.sets.join(' – '); $('nextTotal').textContent = `${sum(p.sets)} sit-ups in ${p.sets.length} sets`; $('startBtn').textContent = 'Start training'; }
-  if (!done && st.settings.plan === 'classic' && st.lastTrain === today()) $('nextLbl').textContent = 'Trained today. Rest tomorrow, then';
+  if (!done && plan[st.day]) $('nextLbl').textContent += ' · ' + relDate(plan[st.day]);
   let lastStage = 0;
   $('planList').innerHTML = PLAN.map((q, i) => {
     const head = q.stage !== lastStage ? `<li class="st"><span>Level ${q.stage}</span><span></span><span></span></li>` : '';
     lastStage = q.stage;
     const cls = (i < st.day ? 'past' : i === st.day ? 'now' : '') + (i === st.day ? '' : ' pick') + (i === pickDay ? ' sel' : '');
     const go = i === pickDay && i !== st.day ? `<button class="go" data-go="${i}">Start from day ${i + 1}</button>` : '';
-    return `${head}<li class="${cls}" data-d="${i}"><span>Day ${i + 1}</span><span>${describe(q)}</span><span>${q.sets ? sum(q.sets) : ''}</span>${go}</li>`;
+    return `${head}<li class="${cls}" data-d="${i}"><span>Day ${i + 1}</span><span>${describe(q)}<small>${i < st.day ? (dd[i] ? 'Done ' + fmtDate(dd[i]) : 'Done') : plan[i] ? fmtDate(plan[i]) : ''}</small></span><span>${q.sets ? sum(q.sets) : ''}</span>${go}</li>`;
   }).join('');
   $('histList').innerHTML = st.history.length
     ? st.history.map(h => `<li><span>${esc(h.date)}${h.time ? ' ' + esc(h.time) : ''} · ${esc(h.label)}</span><span><b>${Number(h.total) || 0}</b>${h.secs ? ' · ' + fmtDur(h.secs) : ''}</span></li>`).join('')
     : '<li><span>No workouts yet.</span></li>';
   $('planSel').value = st.settings.plan;
+  $('schedSel').value = st.settings.sched && SCHED[st.settings.sched] ? st.settings.sched : 'auto';
   $('restSel').value = String(st.settings.rest);
   $('liftRange').value = st.settings.lift; $('liftVal').textContent = st.settings.lift + '°';
   $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep;
@@ -485,6 +528,10 @@ function plural(n, w) { return `${n} ${w}${n === 1 ? '' : 's'}`; }
 function parseDay(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); }
 function daysBetween(a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); }
 function curLevel() { return (PLAN[Math.min(st.day, PLAN.length - 1)] || {}).stage; }
+function testWhen(L) {
+  const i = PLAN.findIndex(p => p.stage === L && p.test), d = schedule()[i];
+  return d ? ` · test planned ${fmtDate(d)}` : '';
+}
 function renderStats() {
   const now = today(), ym = now.slice(0, 7), y = now.slice(0, 4);
   const pick = {
@@ -529,8 +576,8 @@ function renderStats() {
     const goal = (PLAN.find(p => p.stage === L && p.test) || {}).test;
     let txt;
     if (r.passed) txt = `Passed ${esc(r.passed)}<br><small>Started ${esc(r.start || r.passed)} · ${plural(daysBetween(r.start || r.passed, r.passed), 'day')} to reach ${goal}</small>`;
-    else if (r.start) txt = `In progress since ${esc(r.start)}<br><small>${plural(Math.max(0, daysBetween(r.start, now)), 'day')} so far · goal ${goal}</small>`;
-    else txt = `Not started<br><small>Goal ${goal} in a row</small>`;
+    else if (r.start) txt = `In progress since ${esc(r.start)}<br><small>${plural(Math.max(0, daysBetween(r.start, now)), 'day')} so far · goal ${goal}${testWhen(L)}</small>`;
+    else txt = `Not started<br><small>Goal ${goal} in a row${testWhen(L)}</small>`;
     return `<li><b>Level ${L}</b><span>${txt}</span></li>`;
   }).join('');
 }
@@ -618,6 +665,7 @@ function applyAccent() {
 }
 for (const b of document.querySelectorAll('.sw button')) b.addEventListener('click', () => { st.settings.accent = b.dataset.a; save(); applyAccent(); });
 $('planSel').addEventListener('change', e => { st.settings.plan = e.target.value; st.day = 0; usePlan(); save(); renderHome(); });
+$('schedSel').addEventListener('change', e => { st.settings.sched = e.target.value; save(); renderHome(); });
 $('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });
 $('liftRange').addEventListener('input', e => { st.settings.lift = Number(e.target.value); $('liftVal').textContent = st.settings.lift + '°'; save(); });
 $('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
