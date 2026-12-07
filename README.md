@@ -13,6 +13,8 @@ A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts 
 - **Progress** by level, month, year or in total: total sit-ups, total time, average per session, session count and a bar chart. In the Level view the chart has one column per plan day, like the original app. A level overview shows when each level was started and passed, and how many days it took.
 - **Achievements**: badges for sessions, levels passed, reps in one set, total reps, consistency and time of day, each with the date it was earned.
 - **History** with date, time, total reps and duration. Personal record and max test.
+- **Pick your start day**: tap a day in the plan list, then *Start from day X*. *Jump to day* in Settings does the same.
+- **Colour themes**: red, yellow, green or blue, under Settings.
 - **Layout**: bottom bar with History, Workout and Me. Settings sit behind the gear in the header.
 - **Voice counting and beeps** through the phone's built-in speech engine, plus a screen wake lock during workouts.
 

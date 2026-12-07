@@ -18,6 +18,10 @@
    COLOUR and TYPE: coral #ff5a36 on charcoal or white; Archivo 800 for numbers
    LAYOUT: one column, thumb-sized buttons, counter fills the workout screen */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1d22);--ink:light-dark(#16181d,#f3f3f1);--mute:light-dark(#5d6270,#a6aab4);--card:light-dark(#f2f2ef,#262931);--line:light-dark(#dcdcd6,#363a44);--acc:#ff5a36;--acc2:light-dark(#c63a1a,#ff8a6c)}
+:root{--tst:#f2b705}
+:root[data-accent=yellow]{--acc:#ffc21a;--acc2:light-dark(#8a6500,#ffd75e);--tst:#ff7a1a}
+:root[data-accent=green]{--acc:#2fbf71;--acc2:light-dark(#1e7a48,#6fdc9f);--tst:#f2b705}
+:root[data-accent=blue]{--acc:#2f8cff;--acc2:light-dark(#1d5fc2,#7fb5ff);--tst:#f2b705}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -76,7 +80,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .chart{display:flex;align-items:stretch;gap:3px;height:170px;padding:8px 8px 4px;border-radius:14px;background:var(--card)}
 .col{flex:1 1 0;max-width:28px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;margin:0 auto}
 .col i{width:100%;border-radius:4px 4px 0 0;background:var(--acc)}
-.col i.t{background:#f2b705}
+.col i.t{background:var(--tst)}
 .col em{font-style:normal;font-weight:800;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
 .col small{font-size:11px;color:var(--mute);line-height:1.6;min-height:1.6em;font-variant-numeric:tabular-nums}
 .col.now small{color:var(--ink);font-weight:800}
@@ -84,16 +88,23 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .crange{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin:4px 2px 8px}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-bottom:12px}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--acc)}
-.legend span.t::before{background:#f2b705}
+.legend span.t::before{background:var(--tst)}
 .miles{list-style:none;padding:0;margin:0 0 14px}
 .miles li{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .miles li b{font-weight:800}.miles small{color:var(--mute);font-size:13px}
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 8px;padding:4px 0 16px;text-align:center}
 .badge b{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;font-weight:800;font-size:18px;background:var(--acc);color:#1a0d08;box-shadow:inset 0 -5px 0 rgba(0,0,0,.15)}
-.badge.lvl b{background:#f2b705}
+.badge.lvl b{background:var(--tst)}
 .badge.off b{background:transparent;border:2px dashed var(--line);color:var(--mute);box-shadow:none}
 .badge span{display:block;font-size:13px;font-weight:600;line-height:1.25}
 .badge small{display:block;font-size:12px;color:var(--mute)}
+.acc{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sw{display:flex;gap:10px}
+.sw button{width:40px;height:40px;min-height:40px;border-radius:50%;background:var(--c);border:3px solid transparent;box-shadow:0 0 0 2px var(--bg) inset}
+.sw button[aria-checked=true]{border-color:var(--ink)}
+.plan li.pick{cursor:pointer}.plan li.pick:hover{background:var(--card)}
+.plan li.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.plan li .go{grid-column:1/-1;justify-self:start;min-height:40px;padding:0 16px;margin-top:6px;background:var(--acc);color:#1a0d08;font-weight:800;font-size:15px}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
@@ -134,6 +145,9 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 <div id="tabSet" class="tab" hidden>
   <h2 class="h">Settings</h2>
     <div class="set">
+      <div class="acc"><span>Colour theme</span><div class="sw" role="radiogroup" aria-label="Colour theme">
+        <button role="radio" data-a="red" style="--c:#ff5a36" aria-label="Red"></button><button role="radio" data-a="yellow" style="--c:#ffc21a" aria-label="Yellow"></button><button role="radio" data-a="green" style="--c:#2fbf71" aria-label="Green"></button><button role="radio" data-a="blue" style="--c:#2f8cff" aria-label="Blue"></button>
+      </div></div>
       <label for="planSel">Plan<select id="planSel"><option value="classic">Classic ladder</option><option value="month">30-day challenge</option></select></label>
       <label for="restSel">Rest between sets<select id="restSel"><option>20</option><option>25</option><option>30</option><option>45</option><option>60</option></select></label>
       <label for="liftRange">Lift angle to count: <b id="liftVal">45°</b><input id="liftRange" type="range" min="25" max="75" step="5"></label>
@@ -231,7 +245,7 @@ const $ = id => document.getElementById(id);
 
 // ---------- Persistent state (localStorage, fails gracefully) ----------
 const KEY = 'situp100.v1';
-const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic' } };
+const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic', accent: 'red' } };
 function load() {
   const base = JSON.parse(JSON.stringify(DEFAULTS));
   try {
@@ -433,6 +447,7 @@ function quit() { if (w) clearInterval(w.timer); w = null; releaseLock(); try { 
 
 // ---------- Home screen ----------
 function describe(p) { return p.rest ? 'Rest day' : p.test ? `Test: ${p.test} in a row` : p.sets.join('–'); }
+let pickDay = -1;
 function renderHome() {
   const done = st.day >= PLAN.length, p = PLAN[Math.min(st.day, PLAN.length - 1)];
   $('rec').textContent = st.record;
@@ -449,8 +464,9 @@ function renderHome() {
   $('planList').innerHTML = PLAN.map((q, i) => {
     const head = q.stage !== lastStage ? `<li class="st"><span>Level ${q.stage}</span><span></span><span></span></li>` : '';
     lastStage = q.stage;
-    const cls = i < st.day ? 'past' : i === st.day ? 'now' : '';
-    return `${head}<li class="${cls}"><span>Day ${i + 1}</span><span>${describe(q)}</span><span>${q.sets ? sum(q.sets) : ''}</span></li>`;
+    const cls = (i < st.day ? 'past' : i === st.day ? 'now' : '') + (i === st.day ? '' : ' pick') + (i === pickDay ? ' sel' : '');
+    const go = i === pickDay && i !== st.day ? `<button class="go" data-go="${i}">Start from day ${i + 1}</button>` : '';
+    return `${head}<li class="${cls}" data-d="${i}"><span>Day ${i + 1}</span><span>${describe(q)}</span><span>${q.sets ? sum(q.sets) : ''}</span>${go}</li>`;
   }).join('');
   $('histList').innerHTML = st.history.length
     ? st.history.map(h => `<li><span>${esc(h.date)}${h.time ? ' ' + esc(h.time) : ''} · ${esc(h.label)}</span><span><b>${Number(h.total) || 0}</b>${h.secs ? ' · ' + fmtDur(h.secs) : ''}</span></li>`).join('')
@@ -584,6 +600,23 @@ for (const b of document.querySelectorAll('.nav button')) b.addEventListener('cl
 $('gear').addEventListener('click', () => openTab($('tabSet').hidden ? 'tabSet' : lastTab));
 $('setDone').addEventListener('click', () => openTab(lastTab));
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { period = b.dataset.p; renderStats(); });
+$('planList').addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { st.day = Number(go.dataset.go); pickDay = -1; save(); renderHome(); openTab('tabWork'); return; }
+  const li = e.target.closest('li[data-d]');
+  if (!li) return;
+  const d = Number(li.dataset.d);
+  pickDay = d === pickDay || d === st.day ? -1 : d;
+  renderHome();
+});
+function applyAccent() {
+  const a = st.settings.accent || 'red';
+  if (a === 'red') document.documentElement.removeAttribute('data-accent'); else document.documentElement.setAttribute('data-accent', a);
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.content = { red: '#ff5a36', yellow: '#ffc21a', green: '#2fbf71', blue: '#2f8cff' }[a];
+  for (const b of document.querySelectorAll('.sw button')) b.setAttribute('aria-checked', String(b.dataset.a === a));
+}
+for (const b of document.querySelectorAll('.sw button')) b.addEventListener('click', () => { st.settings.accent = b.dataset.a; save(); applyAccent(); });
 $('planSel').addEventListener('change', e => { st.settings.plan = e.target.value; st.day = 0; usePlan(); save(); renderHome(); });
 $('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });
 $('liftRange').addEventListener('input', e => { st.settings.lift = Number(e.target.value); $('liftVal').textContent = st.settings.lift + '°'; save(); });
@@ -597,6 +630,7 @@ $('resetBtn').addEventListener('click', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && w) lockScreen(); });
 
+applyAccent();
 renderHome();
 }
 </script>
