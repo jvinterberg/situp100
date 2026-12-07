@@ -65,6 +65,24 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .set select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px}
 .set input[type=range]{width:55%;accent-color:var(--acc)}
 .set input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-radius:12px;padding:4px;gap:4px}
+.tabs button{min-height:40px;border-radius:9px;background:transparent;font-weight:600;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--acc);color:#1a0d08}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.tile{background:var(--card);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font-size:clamp(26px,8vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--mute)}
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px;padding:8px;border-radius:14px;background:var(--card)}
+.chart i{flex:1 1 0;max-width:22px;min-height:3px;border-radius:4px 4px 0 0;background:var(--acc)}
+.chart i.t{background:#f2b705}
+.chart p{margin:auto;color:var(--mute);font-size:14px}
+.crange{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin:4px 2px 8px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-bottom:12px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--acc)}
+.legend span.t::before{background:#f2b705}
+.miles{list-style:none;padding:0;margin:0 0 14px}
+.miles li{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.miles li b{font-weight:800}.miles small{color:var(--mute);font-size:13px}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
@@ -77,6 +95,21 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
   </div>
   <div class="btns"><button id="startBtn" class="big">Start training</button><button id="maxBtn" class="big alt">Max test</button></div>
   <p class="hint">Lie down and hold the phone flat against your chest, screen up. The app calibrates for 3 seconds, then counts each time you sit up. You can also tap the big number to count by hand.</p>
+  <details id="progBox"><summary>Progress</summary>
+    <div class="tabs" role="group" aria-label="Period">
+      <button data-p="level" aria-pressed="true">Level</button><button data-p="month" aria-pressed="false">Month</button><button data-p="year" aria-pressed="false">Year</button><button data-p="all" aria-pressed="false">Total</button>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span>Total sit-ups</span><b id="sTotal">0</b></div>
+      <div class="tile"><span>Total time</span><b id="sTime">0:00</b></div>
+      <div class="tile"><span>Sit-ups per session</span><b id="sAvg">0</b></div>
+      <div class="tile"><span>Sessions</span><b id="sCount">0</b></div>
+    </div>
+    <div class="chart" id="sChart" aria-label="Sit-ups per session"></div>
+    <div class="crange"><span id="sFrom"></span><span id="sTo"></span></div>
+    <div class="legend"><span>Training plan</span><span class="t">Tests and max tests</span></div>
+    <ul class="miles" id="miles"></ul>
+  </details>
   <details><summary id="planSum">Training plan</summary><ol id="planList" class="plan"></ol></details>
   <details><summary>History</summary><ul id="histList"></ul></details>
   <details><summary>Settings</summary>
@@ -313,9 +346,12 @@ function renderWork() {
 function finish() {
   if (!w) return;
   clearInterval(w.timer);
-  const m = w.mode, best = Math.max(w.best, w.reps);
-  let title, text, label;
+  const m = w.mode, best = Math.max(w.best, w.reps), prevRecord = st.record;
+  const lvl = (PLAN[w.dayIdx] || {}).stage, key = `${st.settings.plan}:${lvl}`;
+  let title, text, label, passed = false;
   if (best > st.record) st.record = best;
+  st.levels = st.levels || {};
+  if (m !== 'record' && lvl) { st.levels[key] = st.levels[key] || {}; if (!st.levels[key].start) st.levels[key].start = today(); }
   if (m === 'train') {
     label = `Day ${w.dayIdx + 1} training`;
     st.day = w.dayIdx + 1;
@@ -324,6 +360,8 @@ function finish() {
   } else if (m === 'test') {
     label = `Day ${w.dayIdx + 1} test (${w.target})`;
     if (w.reps >= w.target) {
+      passed = true;
+      if (!st.levels[key].passed) st.levels[key].passed = today();
       st.day = w.dayIdx + 1;
       title = st.day >= PLAN.length ? '100 sit-ups. Plan complete!' : 'Test passed!';
       text = `${w.reps} sit-ups in one set.`;
@@ -333,14 +371,15 @@ function finish() {
       text = `${w.reps} of ${w.target}. Repeat the last two training days and try again.`;
     }
   } else {
-    label = 'Max test'; title = best >= st.record ? 'New personal record!' : 'Max test done';
+    label = 'Max test'; title = best > prevRecord ? 'New personal record!' : 'Max test done';
     text = `${w.reps} sit-ups in one set.`;
   }
   if (m !== 'record') st.lastTrain = today();
   const secs = w.start ? Math.round((Date.now() - w.start) / 1000) : 0;
   text += ` Time: ${fmtDur(secs)}.`;
-  st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs });
-  st.history = st.history.slice(0, 60);
+  st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs,
+    plan: st.settings.plan, lvl: m === 'record' ? null : lvl, kind: m === 'record' ? 'max' : m, passed });
+  st.history = st.history.slice(0, 1000);
   save(); speak(title); buzz(300);
   w = null; releaseLock();
   $('doneTitle').textContent = title; $('doneText').textContent = text;
@@ -378,6 +417,46 @@ function renderHome() {
   $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep;
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
   $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
+  renderStats();
+}
+// ---------- Progress statistics ----------
+let period = 'level';
+function plural(n, w) { return `${n} ${w}${n === 1 ? '' : 's'}`; }
+function parseDay(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); }
+function daysBetween(a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); }
+function curLevel() { return (PLAN[Math.min(st.day, PLAN.length - 1)] || {}).stage; }
+function renderStats() {
+  const now = today(), ym = now.slice(0, 7), y = now.slice(0, 4);
+  const pick = {
+    level: h => h.plan === st.settings.plan && h.lvl === curLevel(),
+    month: h => String(h.date).startsWith(ym),
+    year: h => String(h.date).startsWith(y),
+    all: () => true
+  }[period];
+  const list = st.history.filter(h => h.kind !== 'rest' && (Number(h.total) || 0) > 0 && pick(h)).reverse(); // oldest first
+  const total = sum(list.map(h => Number(h.total) || 0)), secs = sum(list.map(h => Number(h.secs) || 0));
+  $('sTotal').textContent = total;
+  $('sTime').textContent = secs >= 3600 ? `${Math.floor(secs / 3600)}h ${Math.floor(secs % 3600 / 60)}m` : fmtDur(secs);
+  $('sAvg').textContent = list.length ? Math.round(total / list.length) : 0;
+  $('sCount').textContent = list.length;
+  const bars = list.slice(-60), max = Math.max(1, ...bars.map(h => Number(h.total) || 0));
+  $('sChart').innerHTML = bars.length
+    ? bars.map(h => `<i class="${h.kind === 'train' || (!h.kind && /training/.test(h.label)) ? '' : 't'}" style="height:${Math.max(2, (Number(h.total) || 0) / max * 100)}%" title="${esc(h.date)}: ${Number(h.total) || 0}"></i>`).join('')
+    : '<p>No sessions in this period yet.</p>';
+  $('sFrom').textContent = bars.length ? bars[0].date : '';
+  $('sTo').textContent = bars.length > 1 ? bars[bars.length - 1].date : '';
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', String(b.dataset.p === period));
+  // Level milestones for the current plan
+  const lv = st.levels || {}, n = levels();
+  $('miles').innerHTML = Array.from({ length: n }, (_, i) => {
+    const L = i + 1, r = lv[`${st.settings.plan}:${L}`] || {};
+    const goal = (PLAN.find(p => p.stage === L && p.test) || {}).test;
+    let txt;
+    if (r.passed) txt = `Passed ${esc(r.passed)}<br><small>Started ${esc(r.start || r.passed)} · ${plural(daysBetween(r.start || r.passed, r.passed), 'day')} to reach ${goal}</small>`;
+    else if (r.start) txt = `In progress since ${esc(r.start)}<br><small>${plural(daysBetween(r.start, now), 'day')} so far · goal ${goal}</small>`;
+    else txt = `Not started<br><small>Goal ${goal} in a row</small>`;
+    return `<li><b>Level ${L}</b><span>${txt}</span></li>`;
+  }).join('');
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -385,7 +464,7 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 $('startBtn').addEventListener('click', () => {
   if (st.day >= PLAN.length) { st.day = 0; save(); renderHome(); return; }
   const p = PLAN[st.day];
-  if (p.rest) { st.history.unshift({ date: today(), label: `Day ${st.day + 1} rest`, total: 0 }); st.day++; save(); renderHome(); return; }
+  if (p.rest) { st.history.unshift({ date: today(), label: `Day ${st.day + 1} rest`, total: 0, plan: st.settings.plan, lvl: p.stage, kind: 'rest' }); st.day++; save(); renderHome(); return; }
   startWorkout(p.test ? 'test' : 'train');
 });
 $('maxBtn').addEventListener('click', () => startWorkout('record'));
@@ -399,6 +478,7 @@ $('finBtn').addEventListener('click', () => { if (w && w.phase === 'work') finis
 $('calBtn').addEventListener('click', () => { if (w && w.phase !== 'rest') calibrate(); });
 $('quitBtn').addEventListener('click', quit);
 $('homeBtn').addEventListener('click', () => { renderHome(); show('home'); });
+for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { period = b.dataset.p; renderStats(); });
 $('planSel').addEventListener('change', e => { st.settings.plan = e.target.value; st.day = 0; usePlan(); save(); renderHome(); });
 $('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });
 $('liftRange').addEventListener('input', e => { st.settings.lift = Number(e.target.value); $('liftVal').textContent = st.settings.lift + '°'; save(); });
