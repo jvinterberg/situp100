@@ -32,9 +32,10 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <style>
 .top{background:var(--acc);color:#1a0d08;padding:14px max(5vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px}
 .brand{font-weight:800;font-size:22px;letter-spacing:-.01em}
+.hr{display:flex;align-items:center;gap:10px}.gear{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.12)}.gear svg{width:24px;height:24px;fill:none;stroke:#1a0d08;stroke-width:2}
 .pr{font-size:14px;text-align:right}.pr b{font-size:22px;font-weight:800;margin-left:6px}
 </style>
-<header class="top"><div class="brand">Sit-Up 100</div><div class="pr">Personal record<b id="rec">0</b></div></header>
+<header class="top"><div class="brand">Sit-Up 100</div><div class="hr"><div class="pr">Personal record<b id="rec">0</b></div><button id="gear" class="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></header>
 <main>
 
 <style>
@@ -72,9 +73,13 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .tile{background:var(--card);border-radius:14px;padding:12px 14px}
 .tile b{display:block;font-size:clamp(26px,8vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .tile span{font-size:13px;color:var(--mute)}
-.chart{display:flex;align-items:flex-end;gap:3px;height:150px;padding:8px;border-radius:14px;background:var(--card)}
-.chart i{flex:1 1 0;max-width:22px;min-height:3px;border-radius:4px 4px 0 0;background:var(--acc)}
-.chart i.t{background:#f2b705}
+.chart{display:flex;align-items:stretch;gap:3px;height:170px;padding:8px 8px 4px;border-radius:14px;background:var(--card)}
+.col{flex:1 1 0;max-width:28px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;margin:0 auto}
+.col i{width:100%;border-radius:4px 4px 0 0;background:var(--acc)}
+.col i.t{background:#f2b705}
+.col em{font-style:normal;font-weight:800;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
+.col small{font-size:11px;color:var(--mute);line-height:1.6;min-height:1.6em;font-variant-numeric:tabular-nums}
+.col.now small{color:var(--ink);font-weight:800}
 .chart p{margin:auto;color:var(--mute);font-size:14px}
 .crange{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin:4px 2px 8px}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-bottom:12px}
@@ -83,9 +88,16 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .miles{list-style:none;padding:0;margin:0 0 14px}
 .miles li{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .miles li b{font-weight:800}.miles small{color:var(--mute);font-size:13px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 8px;padding:4px 0 16px;text-align:center}
+.badge b{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;font-weight:800;font-size:18px;background:var(--acc);color:#1a0d08;box-shadow:inset 0 -5px 0 rgba(0,0,0,.15)}
+.badge.lvl b{background:#f2b705}
+.badge.off b{background:transparent;border:2px dashed var(--line);color:var(--mute);box-shadow:none}
+.badge span{display:block;font-size:13px;font-weight:600;line-height:1.25}
+.badge small{display:block;font-size:12px;color:var(--mute)}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
+<div id="tabWork" class="tab">
   <div class="prog"><span id="dayLbl">Day 1</span><span id="stageLbl">Level 1</span></div>
   <div class="bar"><i id="barFill"></i></div>
   <div class="card">
@@ -95,7 +107,10 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
   </div>
   <div class="btns"><button id="startBtn" class="big">Start training</button><button id="maxBtn" class="big alt">Max test</button></div>
   <p class="hint">Lie down and hold the phone flat against your chest, screen up. The app calibrates for 3 seconds, then counts each time you sit up. You can also tap the big number to count by hand.</p>
-  <details id="progBox"><summary>Progress</summary>
+  <details><summary id="planSum">Training plan</summary><ol id="planList" class="plan"></ol></details>
+</div>
+<div id="tabHist" class="tab" hidden>
+  <div id="progBox"><h2 class="h">Progress</h2>
     <div class="tabs" role="group" aria-label="Period">
       <button data-p="level" aria-pressed="true">Level</button><button data-p="month" aria-pressed="false">Month</button><button data-p="year" aria-pressed="false">Year</button><button data-p="all" aria-pressed="false">Total</button>
     </div>
@@ -109,10 +124,15 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
     <div class="crange"><span id="sFrom"></span><span id="sTo"></span></div>
     <div class="legend"><span>Training plan</span><span class="t">Tests and max tests</span></div>
     <ul class="miles" id="miles"></ul>
-  </details>
-  <details><summary id="planSum">Training plan</summary><ol id="planList" class="plan"></ol></details>
-  <details><summary>History</summary><ul id="histList"></ul></details>
-  <details><summary>Settings</summary>
+  </div>
+  <h2 class="h">Sessions</h2><ul id="histList"></ul>
+</div>
+<div id="tabMe" class="tab" hidden>
+  <h2 class="h" id="badgeSum">Achievements</h2><div class="badges" id="badges"></div>
+
+</div>
+<div id="tabSet" class="tab" hidden>
+  <h2 class="h">Settings</h2>
     <div class="set">
       <label for="planSel">Plan<select id="planSel"><option value="classic">Classic ladder</option><option value="month">30-day challenge</option></select></label>
       <label for="restSel">Rest between sets<select id="restSel"><option>20</option><option>25</option><option>30</option><option>45</option><option>60</option></select></label>
@@ -122,7 +142,8 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label for="daySel">Jump to day<select id="daySel"></select></label>
       <button id="resetBtn">Reset all progress</button>
     </div>
-  </details>
+  <button id="setDone" class="big" style="width:100%;margin-top:8px">Done</button>
+</div>
 </section>
 
 <style>
@@ -168,6 +189,19 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
   <button id="homeBtn" class="big">Back to plan</button>
 </section>
 </main>
+<style>
+main{padding-bottom:96px}
+.h{font-size:22px;font-weight:800;margin:22px 0 12px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:light-dark(#22242a,#121317);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{display:grid;justify-items:center;gap:2px;min-height:62px;padding:8px 0 6px;border-radius:0;background:transparent;color:#9ea2ad;font-size:13px;font-weight:600}
+.nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav button[aria-current=page]{color:var(--acc);background:rgba(255,255,255,.06)}
+</style>
+<nav class="nav" id="nav" aria-label="Sections">
+  <button data-t="tabHist" aria-current="false"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>History</button>
+  <button data-t="tabWork" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="15" cy="5" r="2"/><path d="M3 20h18M6 20l3-6 4 1 3-6M13 15l4 5"/></svg>Workout</button>
+  <button data-t="tabMe" aria-current="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg>Me</button>
+</nav>
 
 <script>
 {
@@ -273,7 +307,14 @@ function showAngle(ang) {
 
 // ---------- Workout engine ----------
 let w = null;
-function show(id) { for (const v of ['home', 'work', 'done']) $(v).hidden = v !== id; window.scrollTo(0, 0); }
+function show(id) { for (const v of ['home', 'work', 'done']) $(v).hidden = v !== id; $('nav').hidden = id !== 'home'; $('gear').hidden = id !== 'home'; window.scrollTo(0, 0); }
+let lastTab = 'tabWork';
+function openTab(id) {
+  if (id !== 'tabSet') lastTab = id;
+  for (const t of ['tabWork', 'tabHist', 'tabMe', 'tabSet']) $(t).hidden = t !== id;
+  for (const b of document.querySelectorAll('.nav button')) b.setAttribute('aria-current', b.dataset.t === id ? 'page' : 'false');
+  window.scrollTo(0, 0);
+}
 function status(t) { $('status').textContent = t; }
 
 async function startWorkout(mode) {
@@ -346,6 +387,7 @@ function renderWork() {
 function finish() {
   if (!w) return;
   clearInterval(w.timer);
+  const before = earnedMap();
   const m = w.mode, best = Math.max(w.best, w.reps), prevRecord = st.record;
   const lvl = (PLAN[w.dayIdx] || {}).stage, key = `${st.settings.plan}:${lvl}`;
   let title, text, label, passed = false;
@@ -378,8 +420,10 @@ function finish() {
   const secs = w.start ? Math.round((Date.now() - w.start) / 1000) : 0;
   text += ` Time: ${fmtDur(secs)}.`;
   st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs,
-    plan: st.settings.plan, lvl: m === 'record' ? null : lvl, kind: m === 'record' ? 'max' : m, passed });
+    plan: st.settings.plan, lvl: m === 'record' ? null : lvl, day: m === 'record' ? null : w.dayIdx, best, kind: m === 'record' ? 'max' : m, passed });
   st.history = st.history.slice(0, 1000);
+  const fresh = visibleBadges().filter(b => earnedMap()[b.id] && !before[b.id]).map(b => b.name);
+  if (fresh.length) text += ` New achievement: ${fresh.join(', ')}.`;
   save(); speak(title); buzz(300);
   w = null; releaseLock();
   $('doneTitle').textContent = title; $('doneText').textContent = text;
@@ -439,12 +483,28 @@ function renderStats() {
   $('sTime').textContent = secs >= 3600 ? `${Math.floor(secs / 3600)}h ${Math.floor(secs % 3600 / 60)}m` : fmtDur(secs);
   $('sAvg').textContent = list.length ? Math.round(total / list.length) : 0;
   $('sCount').textContent = list.length;
-  const bars = list.slice(-60), max = Math.max(1, ...bars.map(h => Number(h.total) || 0));
-  $('sChart').innerHTML = bars.length
-    ? bars.map(h => `<i class="${h.kind === 'train' || (!h.kind && /training/.test(h.label)) ? '' : 't'}" style="height:${Math.max(2, (Number(h.total) || 0) / max * 100)}%" title="${esc(h.date)}: ${Number(h.total) || 0}"></i>`).join('')
-    : '<p>No sessions in this period yet.</p>';
-  $('sFrom').textContent = bars.length ? bars[0].date : '';
-  $('sTo').textContent = bars.length > 1 ? bars[bars.length - 1].date : '';
+  const isTrain = h => h.kind === 'train' || (!h.kind && /training/.test(h.label));
+  const col = (h, x, val, cls) => `<div class="col${cls}"><em>${val}</em><i class="${h && !isTrain(h) ? 't' : ''}" style="height:${h ? Math.max(2, (Number(h.total) || 0) / colMax * 82) : 0}%"></i><small>${x}</small></div>`;
+  let colMax = 1;
+  if (period === 'level') {
+    // One column per day of the current level, latest session for each day, future days empty
+    const L = curLevel(), idx = PLAN.map((q, i) => q.stage === L ? i : -1).filter(i => i >= 0);
+    const byDay = idx.map(i => list.filter(h => h.day === i).pop());
+    colMax = Math.max(1, ...byDay.map(h => h ? Number(h.total) || 0 : 0));
+    const lastDone = byDay.reduce((a, h, k) => h ? k : a, -1);
+    $('sChart').innerHTML = idx.map((i, k) => col(byDay[k], k + 1, k === lastDone ? Number(byDay[k].total) || 0 : '', (i === st.day ? ' now' : '') + (PLAN[i].rest ? ' rest' : ''))).join('');
+    $('sFrom').textContent = `Level ${L}: day 1–${idx.length}`;
+    $('sTo').textContent = '';
+  } else {
+    const bars = list.slice(-60);
+    colMax = Math.max(1, ...bars.map(h => Number(h.total) || 0));
+    $('sChart').innerHTML = bars.length
+      ? bars.map((h, k) => col(h, bars.length <= 14 ? Number(String(h.date).slice(8, 10)) : '', k === bars.length - 1 ? Number(h.total) || 0 : '', '')).join('')
+      : '<p>No sessions in this period yet.</p>';
+    $('sFrom').textContent = bars.length ? bars[0].date : '';
+    $('sTo').textContent = bars.length > 1 ? bars[bars.length - 1].date : '';
+  }
+  renderBadges();
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', String(b.dataset.p === period));
   // Level milestones for the current plan
   const lv = st.levels || {}, n = levels();
@@ -453,10 +513,52 @@ function renderStats() {
     const goal = (PLAN.find(p => p.stage === L && p.test) || {}).test;
     let txt;
     if (r.passed) txt = `Passed ${esc(r.passed)}<br><small>Started ${esc(r.start || r.passed)} · ${plural(daysBetween(r.start || r.passed, r.passed), 'day')} to reach ${goal}</small>`;
-    else if (r.start) txt = `In progress since ${esc(r.start)}<br><small>${plural(daysBetween(r.start, now), 'day')} so far · goal ${goal}</small>`;
+    else if (r.start) txt = `In progress since ${esc(r.start)}<br><small>${plural(Math.max(0, daysBetween(r.start, now)), 'day')} so far · goal ${goal}</small>`;
     else txt = `Not started<br><small>Goal ${goal} in a row</small>`;
     return `<li><b>Level ${L}</b><span>${txt}</span></li>`;
   }).join('');
+}
+// ---------- Achievements (derived from history and level milestones) ----------
+const BADGES = [
+  { id: 'first', ic: '1', name: 'First workout' }, { id: 's10', ic: '10', name: '10 sessions' },
+  { id: 's25', ic: '25', name: '25 sessions' }, { id: 's50', ic: '50', name: '50 sessions' },
+  { id: 'l1', ic: 'L1', name: 'Level 1 passed', lvl: 1 }, { id: 'l2', ic: 'L2', name: 'Level 2 passed', lvl: 2 },
+  { id: 'l3', ic: 'L3', name: 'Level 3 passed', lvl: 3 }, { id: 'l4', ic: 'L4', name: 'Level 4 passed', lvl: 4 },
+  { id: 'b25', ic: '25', name: '25 in one set' }, { id: 'b50', ic: '50', name: '50 in one set' },
+  { id: 'b75', ic: '75', name: '75 in one set' }, { id: 'b100', ic: '100', name: '100 in one set' },
+  { id: 't500', ic: '500', name: '500 in total' }, { id: 't1000', ic: '1K', name: '1,000 in total' },
+  { id: 't5000', ic: '5K', name: '5,000 in total' }, { id: 't10000', ic: '10K', name: '10,000 in total' },
+  { id: 'roll', ic: '3×', name: '3 sessions in a week' }, { id: 'early', ic: 'AM', name: 'Done before 7:00' },
+  { id: 'night', ic: 'PM', name: 'Done after 22:00' }
+];
+function earnedMap() {
+  const earned = {}, mark = (id, d) => { if (!earned[id]) earned[id] = d; };
+  const hist = st.history.filter(h => h.kind !== 'rest' && (Number(h.total) || 0) > 0).slice().reverse(); // oldest first
+  let total = 0, n = 0;
+  const days = [];
+  for (const h of hist) {
+    n++; total += Number(h.total) || 0;
+    const best = Number(h.best) || (h.kind === 'test' || h.kind === 'max' ? Number(h.total) || 0 : 0);
+    days.push(parseDay(h.date).getTime());
+    mark('first', h.date);
+    for (const c of [10, 25, 50]) if (n >= c) mark('s' + c, h.date);
+    for (const t of [500, 1000, 5000, 10000]) if (total >= t) mark('t' + t, h.date);
+    for (const b of [25, 50, 75, 100]) if (best >= b) mark('b' + b, h.date);
+    const last = days[days.length - 1];
+    if (days.filter(d => last - d <= 6 * 86400000).length >= 3) mark('roll', h.date);
+    if (h.time) { const hr = Number(String(h.time).slice(0, 2)); if (hr < 7) mark('early', h.date); if (hr >= 22) mark('night', h.date); }
+  }
+  for (const [k, v] of Object.entries(st.levels || {})) {
+    const id = 'l' + k.split(':')[1];
+    if (v.passed && (!earned[id] || v.passed < earned[id])) earned[id] = v.passed;
+  }
+  return earned;
+}
+function visibleBadges() { const n = Math.max(3, levels()); return BADGES.filter(b => !b.lvl || b.lvl <= n); }
+function renderBadges() {
+  const e = earnedMap(), list = visibleBadges();
+  $('badgeSum').textContent = `Achievements (${list.filter(b => e[b.id]).length} of ${list.length})`;
+  $('badges').innerHTML = list.map(b => `<div class="badge${b.lvl ? ' lvl' : ''}${e[b.id] ? '' : ' off'}"><b>${b.ic}</b><span>${b.name}</span><small>${e[b.id] ? esc(e[b.id]) : 'Locked'}</small></div>`).join('');
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -478,6 +580,9 @@ $('finBtn').addEventListener('click', () => { if (w && w.phase === 'work') finis
 $('calBtn').addEventListener('click', () => { if (w && w.phase !== 'rest') calibrate(); });
 $('quitBtn').addEventListener('click', quit);
 $('homeBtn').addEventListener('click', () => { renderHome(); show('home'); });
+for (const b of document.querySelectorAll('.nav button')) b.addEventListener('click', () => openTab(b.dataset.t));
+$('gear').addEventListener('click', () => openTab($('tabSet').hidden ? 'tabSet' : lastTab));
+$('setDone').addEventListener('click', () => openTab(lastTab));
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { period = b.dataset.p; renderStats(); });
 $('planSel').addEventListener('change', e => { st.settings.plan = e.target.value; st.day = 0; usePlan(); save(); renderHome(); });
 $('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });

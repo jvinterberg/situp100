@@ -10,8 +10,10 @@ A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts 
   - *30-day challenge*: a compressed plan for daily training.
 - **Rest timer** between sets. Tap the countdown or use *Skip rest* to start the next set early.
 - **Tests**: if you fail a level test, the plan moves back two days.
-- **Progress** by level, month, year or in total: total sit-ups, total time, average per session, session count and a bar chart per session. A level overview shows when each level was started and passed, and how many days it took.
+- **Progress** by level, month, year or in total: total sit-ups, total time, average per session, session count and a bar chart. In the Level view the chart has one column per plan day, like the original app. A level overview shows when each level was started and passed, and how many days it took.
+- **Achievements**: badges for sessions, levels passed, reps in one set, total reps, consistency and time of day, each with the date it was earned.
 - **History** with date, time, total reps and duration. Personal record and max test.
+- **Layout**: bottom bar with History, Workout and Me. Settings sit behind the gear in the header.
 - **Voice counting and beeps** through the phone's built-in speech engine, plus a screen wake lock during workouts.
 
 All data stays in the browser (`localStorage`).
