@@ -1,0 +1,29 @@
+# Sit-Up 100
+
+A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts reps with the phone's motion sensor.
+
+## Features
+
+- **Sensor counting**: lie down with the phone flat on your chest. The app calibrates for 3 seconds, then counts a rep each time you lift past the set angle (default 45°). Tap the big number to count by hand.
+- **Two plans**
+  - *Classic ladder*: Runtastic-style levels 1 and 2 plus a level 3, ending with a 100 test. Train every other day.
+  - *30-day challenge*: a compressed plan for daily training.
+- **Rest timer** between sets. Tap the countdown or use *Skip rest* to start the next set early.
+- **Tests**: if you fail a level test, the plan moves back two days.
+- **History** with date, time, total reps and duration. Personal record and max test.
+- **Voice counting and beeps** through the phone's built-in speech engine, plus a screen wake lock during workouts.
+
+All data stays in the browser (`localStorage`).
+
+## Hosting
+
+Browsers only allow motion sensors on pages served over **HTTPS**. To host the app with GitHub Pages:
+
+1. Make the repository public (Settings → General → Change visibility). Pages on private repositories needs a paid plan.
+2. Go to Settings → Pages → *Deploy from a branch* → `main` / `root`.
+3. Open `https://jvinterberg.github.io/situp100/` on your phone. On iPhone, allow motion access when you press Start.
+4. Use *Add to Home Screen* to run it full screen.
+
+## Tuning
+
+If reps are counted too easily, raise the lift angle under Settings. If they are missed, lower it. The meter under the counter shows your angle live.

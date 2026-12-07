@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sit-Up 100</title>
+<meta name="claude:search" content="A sit-up training app that uses the phone's motion sensor to count sit-ups automatically. It follows a ladder plan of short descending sets with rest timers, either a classic every-other-day plan or a 30-day challenge, ending with a test of 100 sit-ups in a row. Bold coral and charcoal workout-tracker look, similar to classic 100-sit-ups challenge apps.">
+<meta name="theme-color" content="#ff5a36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sit-Up 100">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: energetic coach, short commands, nothing extra
+   IDEA: a gym scoreboard – one huge number you can read from the floor
+   PICTURE: the giant rep counter, ringed by set markers and a lift-angle meter
+   COLOUR and TYPE: coral #ff5a36 on charcoal or white; Archivo 800 for numbers
+   LAYOUT: one column, thumb-sized buttons, counter fills the workout screen */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1d22);--ink:light-dark(#16181d,#f3f3f1);--mute:light-dark(#5d6270,#a6aab4);--card:light-dark(#f2f2ef,#262931);--line:light-dark(#dcdcd6,#363a44);--acc:#ff5a36;--acc2:light-dark(#c63a1a,#ff8a6c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:0 16px 40px}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:14px;border:0;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--acc);color:#1a0d08;padding:14px max(5vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.01em}
+.pr{font-size:14px;text-align:right}.pr b{font-size:22px;font-weight:800;margin-left:6px}
+</style>
+<header class="top"><div class="brand">Sit-Up 100</div><div class="pr">Personal record<b id="rec">0</b></div></header>
+<main>
+
+<style>
+.prog{display:flex;justify-content:space-between;margin:20px 0 8px;font-weight:600}
+.prog span:last-child{color:var(--mute);font-weight:400}
+.bar{height:12px;border-radius:6px;background:var(--card);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.card{background:var(--card);border-radius:18px;padding:18px 20px;margin:18px 0}
+.k{color:var(--mute);font-size:14px}
+.sets{font-size:clamp(26px,8vw,36px);font-weight:800;line-height:1.15;margin:6px 0;font-variant-numeric:tabular-nums}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{background:var(--acc);color:#1a0d08;font-weight:800;font-size:18px;min-height:64px}
+.alt{background:var(--card);color:var(--ink)}
+.ghost{background:transparent;border:2px solid var(--line);font-weight:600}
+.hint{color:var(--mute);font-size:14px;margin:14px 0 6px}
+details{border-top:1px solid var(--line);padding:4px 0}
+summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+.plan{list-style:none;margin:0 0 12px;padding:0}
+.plan li{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3em;gap:8px;padding:8px 10px;border-radius:10px;font-variant-numeric:tabular-nums}
+.plan li span:last-child{text-align:right;color:var(--mute)}
+.plan li.past{color:var(--mute);text-decoration:line-through}
+.plan li.now{background:var(--acc);color:#1a0d08}.plan li.now span{color:#1a0d08!important}
+.plan li.st{font-weight:800;padding-top:14px}
+#histList{list-style:none;padding:0;margin:0 0 12px}
+#histList li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.set{display:grid;gap:14px;padding-bottom:16px}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.set select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px}
+.set input[type=range]{width:55%;accent-color:var(--acc)}
+.set input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+#resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
+</style>
+<section id="home">
+  <div class="prog"><span id="dayLbl">Day 1</span><span id="stageLbl">Level 1</span></div>
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="card">
+    <div class="k" id="nextLbl">Next training</div>
+    <div class="sets" id="nextSets">2 – 3 – 3 – 2 – 3 – 2</div>
+    <div class="k" id="nextTotal">15 sit-ups</div>
+  </div>
+  <div class="btns"><button id="startBtn" class="big">Start training</button><button id="maxBtn" class="big alt">Max test</button></div>
+  <p class="hint">Lie down and hold the phone flat against your chest, screen up. The app calibrates for 3 seconds, then counts each time you sit up. You can also tap the big number to count by hand.</p>
+  <details><summary id="planSum">Training plan</summary><ol id="planList" class="plan"></ol></details>
+  <details><summary>History</summary><ul id="histList"></ul></details>
+  <details><summary>Settings</summary>
+    <div class="set">
+      <label for="planSel">Plan<select id="planSel"><option value="classic">Classic ladder</option><option value="month">30-day challenge</option></select></label>
+      <label for="restSel">Rest between sets<select id="restSel"><option>20</option><option>25</option><option>30</option><option>45</option><option>60</option></select></label>
+      <label for="liftRange">Lift angle to count: <b id="liftVal">45°</b><input id="liftRange" type="range" min="25" max="75" step="5"></label>
+      <label for="voiceChk">Voice counting<input id="voiceChk" type="checkbox"></label>
+      <label for="beepChk">Beeps<input id="beepChk" type="checkbox"></label>
+      <label for="daySel">Jump to day<select id="daySel"></select></label>
+      <button id="resetBtn">Reset all progress</button>
+    </div>
+  </details>
+</section>
+
+<style>
+#work{text-align:center;padding-top:18px}
+.phase{font-weight:800;font-size:22px}
+.counter{display:grid;place-items:center;width:min(78vw,320px);aspect-ratio:1;margin:18px auto;border-radius:50%;background:var(--card);border:10px solid var(--acc);box-shadow:inset 0 -10px 0 rgba(0,0,0,.08)}
+.counter span{font-size:clamp(88px,30vw,140px);font-weight:800;line-height:.9;font-variant-numeric:tabular-nums}
+.counter small{font-size:20px;color:var(--mute);margin-top:-30%}
+.counter:active{transform:scale(.98)}
+.dots{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:16px}
+.dots span{min-width:40px;padding:6px 8px;border-radius:10px;background:var(--card);font-weight:600;font-variant-numeric:tabular-nums}
+.dots .ok{background:var(--line);color:var(--mute);text-decoration:line-through}
+.dots .cur{background:var(--acc);color:#1a0d08}
+.meter{position:relative;height:14px;border-radius:7px;background:var(--card);margin:6px 0 6px}
+.meter i{position:absolute;inset:0 auto 0 0;width:0;border-radius:7px;background:var(--acc2)}
+.meter b{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink);border-radius:2px}
+.mlbl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.status{min-height:48px;margin:12px 0 16px;color:var(--mute)}
+#work .btns{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+#done{text-align:center;padding-top:48px}
+#done h2{font-size:clamp(32px,9vw,46px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+#done p{font-size:18px;color:var(--mute);margin:0 0 28px}
+#done .big{width:100%}
+</style>
+<section id="work" hidden>
+  <div class="phase" id="phase">Get ready</div>
+  <button id="counter" class="counter" aria-label="Count one sit-up by hand"><span id="cnt">3</span><small id="tgt"></small></button>
+  <div class="dots" id="dots"></div>
+  <div class="meter" aria-hidden="true"><i id="angFill"></i><b id="angMark"></b></div>
+  <div class="mlbl"><span>Lying</span><span id="angTxt">0°</span><span>Sitting</span></div>
+  <div class="status" id="status"></div>
+  <div class="btns">
+    <button id="skipBtn" class="big" hidden>Skip rest</button>
+    <button id="finBtn" class="big">Finish</button>
+    <button id="calBtn" class="ghost">Recalibrate</button>
+    <button id="quitBtn" class="ghost">Quit</button>
+  </div>
+</section>
+
+<section id="done" hidden>
+  <h2 id="doneTitle">Training complete</h2>
+  <p id="doneText"></p>
+  <button id="homeBtn" class="big">Back to plan</button>
+</section>
+</main>
+
+<script>
+{
+// ---------- Plans: descending ladder sets, test at the end of each level ----------
+const S = (stage, sets) => ({ stage, sets }), T = (stage, test) => ({ stage, test });
+// Classic: Runtastic level 1 and 2 as recorded, plus a level 3 in the same style. Train every other day.
+const CLASSIC = [
+  S(1,[2,3,3,2,3,2]),S(1,[3,2,3,3,2,2]),S(1,[4,4,3,3,2,2]),S(1,[6,5,4,3,2,2]),S(1,[10,8,6,4,4,4]),S(1,[12,10,6,6,4,4]),S(1,[14,10,8,6,6,4]),S(1,[16,12,8,8,6,6]),T(1,20),
+  S(2,[18,16,12,10,8,8]),S(2,[20,16,14,12,10,8]),S(2,[24,16,14,12,12,10]),S(2,[28,18,16,12,12,10]),S(2,[28,18,16,14,12,10]),S(2,[32,18,16,14,14,12]),
+  S(2,[36,20,18,14,14,12]),S(2,[36,20,18,16,14,12]),S(2,[38,20,18,16,16,14]),S(2,[42,20,18,16,16,14]),S(2,[42,22,20,16,16,14]),S(2,[44,22,20,18,16,14]),
+  S(2,[44,22,20,18,18,16]),S(2,[46,22,20,18,18,16]),S(2,[46,24,22,18,18,16]),S(2,[48,24,22,20,18,16]),S(2,[48,24,22,20,20,18]),T(2,60),
+  S(3,[40,26,24,20,18,16]),S(3,[44,26,24,20,20,16]),S(3,[48,28,24,22,20,18]),S(3,[52,28,26,22,20,18]),S(3,[56,30,26,24,22,18]),S(3,[60,30,28,24,22,20]),
+  S(3,[64,32,28,26,22,20]),S(3,[68,32,30,26,24,20]),S(3,[72,34,30,28,24,22]),S(3,[76,34,32,28,26,22]),S(3,[80,36,32,30,26,24]),T(3,100)
+];
+// 30 days: compressed version, train daily.
+const MONTH = [
+  S(1,[2,3,3,2,3,2]),S(1,[3,2,3,3,2,2]),S(1,[4,4,3,3,2,2]),S(1,[6,5,4,3,2,2]),S(1,[10,8,6,4,4,4]),S(1,[12,10,6,6,4,4]),S(1,[14,10,8,6,6,4]),S(1,[16,12,8,8,6,6]),T(1,20),
+  S(2,[14,12,10,8,6,6]),S(2,[16,12,10,8,8,6]),S(2,[18,14,10,10,8,6]),S(2,[20,16,12,10,8,8]),S(2,[22,18,14,10,10,8]),S(2,[25,20,15,12,10,8]),T(2,45),
+  S(3,[25,20,16,12,10,10]),S(3,[28,22,18,14,10,10]),S(3,[30,25,20,15,12,10]),S(3,[35,28,22,16,12,10]),S(3,[38,30,24,18,14,12]),S(3,[40,32,26,20,15,12]),T(3,70),
+  S(4,[40,30,25,20,15,15]),S(4,[45,35,28,22,16,14]),S(4,[50,38,30,24,18,15]),S(4,[55,40,32,25,20,15]),S(4,[60,45,35,25,20,15]),{ stage:4, rest:true },T(4,100)
+];
+const PLANS = { classic: { name: 'Classic ladder (every other day)', days: CLASSIC }, month: { name: '30-day challenge (daily)', days: MONTH } };
+let PLAN = CLASSIC;
+const levels = () => Math.max(...PLAN.map(p => p.stage));
+const sum = a => a.reduce((x, y) => x + y, 0);
+const $ = id => document.getElementById(id);
+
+// ---------- Persistent state (localStorage, fails gracefully) ----------
+const KEY = 'situp100.v1';
+const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic' } };
+function load() {
+  const base = JSON.parse(JSON.stringify(DEFAULTS));
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s) return { ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) } };
+  } catch (e) {}
+  return base;
+}
+let st = load();
+function usePlan() { PLAN = (PLANS[st.settings.plan] || PLANS.classic).days; }
+usePlan();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+function clock() { const d = new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+function fmtDur(s) { s = Number(s) || 0; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2,'0')}`; }
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+// ---------- Feedback: beep, vibration, voice ----------
+let ac = null;
+function unlockAudio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
+function beep(freq = 880, dur = 0.1) {
+  if (!st.settings.beep || !ac) return;
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+function speak(text) {
+  if (!st.settings.voice || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.1; speechSynthesis.speak(u); } catch (e) {}
+}
+let lock = null;
+async function lockScreen() { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+function releaseLock() { try { if (lock) lock.release(); } catch (e) {} lock = null; }
+
+// ---------- Motion sensor: angle between current gravity vector and calibrated lying position ----------
+const sensor = { g: null, base: null, up: false, last: 0, listening: false };
+async function enableSensor() {
+  if (typeof DeviceMotionEvent === 'undefined') return false;
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    try { if (await DeviceMotionEvent.requestPermission() !== 'granted') return false; } catch (e) { return false; }
+  }
+  if (!sensor.listening) { window.addEventListener('devicemotion', onMotion); sensor.listening = true; }
+  return true;
+}
+function angleBetween(a, b) {
+  const dot = a[0]*b[0] + a[1]*b[1] + a[2]*b[2], mag = Math.hypot(...a) * Math.hypot(...b);
+  return mag ? Math.acos(Math.min(1, Math.max(-1, dot / mag))) * 180 / Math.PI : 0;
+}
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const v = [a.x, a.y, a.z];
+  sensor.g = sensor.g ? sensor.g.map((c, i) => c + 0.25 * (v[i] - c)) : v; // low-pass filter isolates gravity
+  if (!sensor.base || !w) return;
+  const ang = angleBetween(sensor.g, sensor.base);
+  showAngle(ang);
+  const lift = st.settings.lift, low = Math.max(12, lift * 0.4);
+  if (!sensor.up && ang > lift) {           // reached the top: count the rep
+    sensor.up = true;
+    const t = Date.now();
+    if (t - sensor.last > 500) { sensor.last = t; onRep(); }
+  } else if (sensor.up && ang < low) {      // back down: re-arm for the next rep
+    sensor.up = false;
+  }
+}
+function showAngle(ang) {
+  $('angFill').style.width = Math.min(100, ang / 90 * 100) + '%';
+  $('angTxt').textContent = Math.round(ang) + '°';
+}
+
+// ---------- Workout engine ----------
+let w = null;
+function show(id) { for (const v of ['home', 'work', 'done']) $(v).hidden = v !== id; window.scrollTo(0, 0); }
+function status(t) { $('status').textContent = t; }
+
+async function startWorkout(mode) {
+  unlockAudio();
+  const ok = await enableSensor();
+  const p = PLAN[st.day] || {};
+  w = { mode, sets: mode === 'train' ? p.sets.slice() : [0], target: mode === 'test' ? p.test : 0,
+        setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, sensorOk: ok, dayIdx: st.day };
+  $('angMark').style.left = (st.settings.lift / 90 * 100) + '%';
+  showAngle(0);
+  show('work'); lockScreen(); calibrate();
+}
+function calibrate() {
+  if (!w) return;
+  clearInterval(w.timer);
+  const resume = w.phase === 'work';
+  w.phase = 'calib'; sensor.base = null; sensor.up = false;
+  let n = 3;
+  status('Lie down with the phone flat on your chest…');
+  speak('Lie down. Starting in 3');
+  renderWork(); $('cnt').textContent = n;
+  w.timer = setInterval(() => {
+    n--;
+    if (n > 0) { beep(660, 0.08); $('cnt').textContent = n; return; }
+    clearInterval(w.timer);
+    if (sensor.g) { sensor.base = sensor.g.slice(); status('Sensor ready. Sit up until you hear the beep, then lie back down.'); }
+    else status(w.sensorOk ? 'No sensor data. Tap the big number to count each sit-up, or try Recalibrate.' : 'Motion sensor not available here. Tap the big number to count each sit-up.');
+    w.phase = 'work'; beep(990, 0.15);
+    if (!w.start) w.start = Date.now(); // clock starts when the first set begins
+    if (!resume) speak(w.mode === 'train' ? `Go. ${w.sets[0]} sit-ups.` : 'Go. As many as you can.');
+    renderWork();
+  }, 1000);
+}
+function onRep() {
+  if (!w || w.phase !== 'work') return;
+  w.reps++; w.total++; beep(880, 0.07); buzz(40);
+  if (w.mode === 'train' && w.reps >= w.sets[w.setIdx]) { renderWork(); endSet(); return; }
+  speak(String(w.reps)); renderWork();
+}
+function endSet() {
+  w.best = Math.max(w.best, w.reps); beep(1320, 0.2); buzz(200);
+  if (w.setIdx >= w.sets.length - 1) { finish(); return; }
+  w.phase = 'rest'; w.restLeft = st.settings.rest;
+  speak(`Set done. Rest ${w.restLeft} seconds.`); renderWork();
+  w.timer = setInterval(() => {
+    w.restLeft--;
+    if (w.restLeft > 0 && w.restLeft <= 3) beep(660, 0.08);
+    if (w.restLeft <= 0) { nextSet(); return; }
+    renderWork();
+  }, 1000);
+}
+function nextSet() {
+  clearInterval(w.timer);
+  w.setIdx++; w.reps = 0; w.phase = 'work'; sensor.up = false;
+  beep(990, 0.15); speak(`Go. ${w.sets[w.setIdx]} sit-ups.`); renderWork();
+}
+function renderWork() {
+  if (!w) return;
+  const train = w.mode === 'train';
+  const label = { calib: 'Get ready', rest: 'Rest',
+    work: train ? `Set ${w.setIdx + 1} of ${w.sets.length}` : w.mode === 'test' ? `Test: goal ${w.target}` : 'Max test' };
+  $('phase').textContent = label[w.phase];
+  if (w.phase === 'work') { $('cnt').textContent = w.reps; $('tgt').textContent = train ? `of ${w.sets[w.setIdx]}` : w.mode === 'test' ? `of ${w.target}` : 'reps'; }
+  if (w.phase === 'rest') { $('cnt').textContent = w.restLeft; $('tgt').textContent = 'sec rest · tap to skip'; }
+  if (w.phase === 'calib') $('tgt').textContent = '';
+  $('dots').innerHTML = train ? w.sets.map((n, i) => `<span class="${i < w.setIdx ? 'ok' : i === w.setIdx ? 'cur' : ''}">${n}</span>`).join('') : '';
+  $('skipBtn').hidden = w.phase !== 'rest';
+  $('finBtn').hidden = train;
+}
+function finish() {
+  if (!w) return;
+  clearInterval(w.timer);
+  const m = w.mode, best = Math.max(w.best, w.reps);
+  let title, text, label;
+  if (best > st.record) st.record = best;
+  if (m === 'train') {
+    label = `Day ${w.dayIdx + 1} training`;
+    st.day = w.dayIdx + 1;
+    title = 'Training complete';
+    text = `${w.total} sit-ups in ${w.sets.length} sets. Best set: ${best}.`;
+  } else if (m === 'test') {
+    label = `Day ${w.dayIdx + 1} test (${w.target})`;
+    if (w.reps >= w.target) {
+      st.day = w.dayIdx + 1;
+      title = st.day >= PLAN.length ? '100 sit-ups. Plan complete!' : 'Test passed!';
+      text = `${w.reps} sit-ups in one set.`;
+    } else {
+      st.day = Math.max(0, w.dayIdx - 2);
+      title = 'Not this time';
+      text = `${w.reps} of ${w.target}. Repeat the last two training days and try again.`;
+    }
+  } else {
+    label = 'Max test'; title = best >= st.record ? 'New personal record!' : 'Max test done';
+    text = `${w.reps} sit-ups in one set.`;
+  }
+  if (m !== 'record') st.lastTrain = today();
+  const secs = w.start ? Math.round((Date.now() - w.start) / 1000) : 0;
+  text += ` Time: ${fmtDur(secs)}.`;
+  st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs });
+  st.history = st.history.slice(0, 60);
+  save(); speak(title); buzz(300);
+  w = null; releaseLock();
+  $('doneTitle').textContent = title; $('doneText').textContent = text;
+  show('done');
+}
+function quit() { if (w) clearInterval(w.timer); w = null; releaseLock(); try { speechSynthesis.cancel(); } catch (e) {} renderHome(); show('home'); }
+
+// ---------- Home screen ----------
+function describe(p) { return p.rest ? 'Rest day' : p.test ? `Test: ${p.test} in a row` : p.sets.join('–'); }
+function renderHome() {
+  const done = st.day >= PLAN.length, p = PLAN[Math.min(st.day, PLAN.length - 1)];
+  $('rec').textContent = st.record;
+  $('dayLbl').textContent = done ? 'Plan complete' : `Day ${st.day + 1} of ${PLAN.length}`;
+  $('stageLbl').textContent = done ? 'Well done' : `Level ${p.stage} of ${levels()}`;
+  $('planSum').textContent = PLANS[st.settings.plan].name;
+  $('barFill').style.width = (Math.min(st.day, PLAN.length) / PLAN.length * 100) + '%';
+  if (done) { $('nextLbl').textContent = 'You did it'; $('nextSets').textContent = '100 in a row'; $('nextTotal').textContent = 'Keep it up with a max test now and then.'; $('startBtn').textContent = 'Start over'; }
+  else if (p.rest) { $('nextLbl').textContent = 'Today'; $('nextSets').textContent = 'Rest day'; $('nextTotal').textContent = 'Recover before the final test.'; $('startBtn').textContent = 'Rest day done'; }
+  else if (p.test) { $('nextLbl').textContent = 'Next test'; $('nextSets').textContent = `${p.test} in a row`; $('nextTotal').textContent = 'One set, no breaks'; $('startBtn').textContent = 'Start test'; }
+  else { $('nextLbl').textContent = 'Next training'; $('nextSets').textContent = p.sets.join(' – '); $('nextTotal').textContent = `${sum(p.sets)} sit-ups in ${p.sets.length} sets`; $('startBtn').textContent = 'Start training'; }
+  if (!done && st.settings.plan === 'classic' && st.lastTrain === today()) $('nextLbl').textContent = 'Trained today. Rest tomorrow, then';
+  let lastStage = 0;
+  $('planList').innerHTML = PLAN.map((q, i) => {
+    const head = q.stage !== lastStage ? `<li class="st"><span>Level ${q.stage}</span><span></span><span></span></li>` : '';
+    lastStage = q.stage;
+    const cls = i < st.day ? 'past' : i === st.day ? 'now' : '';
+    return `${head}<li class="${cls}"><span>Day ${i + 1}</span><span>${describe(q)}</span><span>${q.sets ? sum(q.sets) : ''}</span></li>`;
+  }).join('');
+  $('histList').innerHTML = st.history.length
+    ? st.history.map(h => `<li><span>${esc(h.date)}${h.time ? ' ' + esc(h.time) : ''} · ${esc(h.label)}</span><span><b>${Number(h.total) || 0}</b>${h.secs ? ' · ' + fmtDur(h.secs) : ''}</span></li>`).join('')
+    : '<li><span>No workouts yet.</span></li>';
+  $('planSel').value = st.settings.plan;
+  $('restSel').value = String(st.settings.rest);
+  $('liftRange').value = st.settings.lift; $('liftVal').textContent = st.settings.lift + '°';
+  $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep;
+  $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
+  $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// ---------- Events ----------
+$('startBtn').addEventListener('click', () => {
+  if (st.day >= PLAN.length) { st.day = 0; save(); renderHome(); return; }
+  const p = PLAN[st.day];
+  if (p.rest) { st.history.unshift({ date: today(), label: `Day ${st.day + 1} rest`, total: 0 }); st.day++; save(); renderHome(); return; }
+  startWorkout(p.test ? 'test' : 'train');
+});
+$('maxBtn').addEventListener('click', () => startWorkout('record'));
+$('counter').addEventListener('click', () => {
+  unlockAudio();
+  if (w && w.phase === 'rest') { nextSet(); return; } // tap the countdown to skip the rest
+  onRep();
+});
+$('skipBtn').addEventListener('click', () => { if (w && w.phase === 'rest') nextSet(); });
+$('finBtn').addEventListener('click', () => { if (w && w.phase === 'work') finish(); });
+$('calBtn').addEventListener('click', () => { if (w && w.phase !== 'rest') calibrate(); });
+$('quitBtn').addEventListener('click', quit);
+$('homeBtn').addEventListener('click', () => { renderHome(); show('home'); });
+$('planSel').addEventListener('change', e => { st.settings.plan = e.target.value; st.day = 0; usePlan(); save(); renderHome(); });
+$('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });
+$('liftRange').addEventListener('input', e => { st.settings.lift = Number(e.target.value); $('liftVal').textContent = st.settings.lift + '°'; save(); });
+$('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
+$('beepChk').addEventListener('change', e => { st.settings.beep = e.target.checked; save(); });
+$('daySel').addEventListener('change', e => { st.day = Number(e.target.value); save(); renderHome(); });
+let resetArmed = false;
+$('resetBtn').addEventListener('click', () => {
+  if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to confirm reset'; setTimeout(() => { resetArmed = false; $('resetBtn').textContent = 'Reset all progress'; }, 4000); return; }
+  st = JSON.parse(JSON.stringify(DEFAULTS)); save(); resetArmed = false; $('resetBtn').textContent = 'Reset all progress'; renderHome();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && w) lockScreen(); });
+
+renderHome();
+}
+</script>
+</body>
+</html>
