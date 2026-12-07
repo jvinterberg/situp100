@@ -277,10 +277,19 @@ function beep(freq = 880, dur = 0.1) {
     o.start(t); o.stop(t + dur);
   } catch (e) {}
 }
+function unlockSpeech() { // iOS only allows speech after an utterance started inside a tap
+  if (!st.settings.voice || !('speechSynthesis' in window)) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+}
 function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 function speak(text) {
   if (!st.settings.voice || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.1; speechSynthesis.speak(u); } catch (e) {}
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.1;
+    // iOS Safari drops an utterance spoken right after cancel(), so cancel only when busy and wait briefly
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(() => speechSynthesis.speak(u), 80); }
+    else speechSynthesis.speak(u);
+  } catch (e) {}
 }
 let lock = null;
 async function lockScreen() { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
@@ -335,7 +344,7 @@ function openTab(id) {
 function status(t) { $('status').textContent = t; }
 
 async function startWorkout(mode) {
-  unlockAudio();
+  unlockAudio(); unlockSpeech(); // must run before the first await to count as part of the tap
   const ok = await enableSensor();
   const p = PLAN[st.day] || {};
   w = { mode, sets: mode === 'train' ? p.sets.slice() : [0], target: mode === 'test' ? p.test : 0,
@@ -361,10 +370,11 @@ function calibrate() {
     else status(w.sensorOk ? 'No sensor data. Tap the big number to count each sit-up, or try Recalibrate.' : 'Motion sensor not available here. Tap the big number to count each sit-up.');
     w.phase = 'work'; beep(990, 0.15);
     if (!w.start) w.start = Date.now(); // clock starts when the first set begins
-    if (!resume) speak(w.mode === 'train' ? `Go. ${w.sets[0]} sit-ups.` : 'Go. As many as you can.');
+    if (!resume) speak(w.mode === 'train' ? setCall() : 'Go. As many as you can.');
     renderWork();
   }, 1000);
 }
+function setCall() { return `Set ${w.setIdx + 1} of ${w.sets.length}. ${w.sets[w.setIdx]} sit-ups. Go.`; }
 function onRep() {
   if (!w || w.phase !== 'work') return;
   w.reps++; w.total++; beep(880, 0.07); buzz(40);
@@ -386,7 +396,7 @@ function endSet() {
 function nextSet() {
   clearInterval(w.timer);
   w.setIdx++; w.reps = 0; w.phase = 'work'; sensor.up = false;
-  beep(990, 0.15); speak(`Go. ${w.sets[w.setIdx]} sit-ups.`); renderWork();
+  beep(990, 0.15); speak(setCall()); renderWork();
 }
 function renderWork() {
   if (!w) return;
