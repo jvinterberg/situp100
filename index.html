@@ -154,6 +154,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label for="schedSel">Training days<select id="schedSel"><option value="auto">Plan default</option><option value="eod">Every other day</option><option value="mwf">Mon · Wed · Fri</option><option value="tts">Tue · Thu · Sat</option><option value="stt">Sun · Tue · Thu</option><option value="daily">Every day</option></select></label>
       <label for="restSel">Rest between sets<select id="restSel"><option>20</option><option>25</option><option>30</option><option>45</option><option>60</option></select></label>
       <label for="liftRange">Lift angle to count: <b id="liftVal">45°</b><input id="liftRange" type="range" min="25" max="75" step="5"></label>
+      <label for="gapSel">Min. time per sit-up<select id="gapSel"><option value="800">0.8 s</option><option value="1000">1.0 s</option><option value="1200">1.2 s</option><option value="1500">1.5 s</option><option value="2000">2.0 s</option></select></label>
       <label for="voiceChk">Voice counting<input id="voiceChk" type="checkbox"></label>
       <label for="beepChk">Beeps<input id="beepChk" type="checkbox"></label>
       <label for="daySel">Jump to day<select id="daySel"></select></label>
@@ -248,7 +249,7 @@ const $ = id => document.getElementById(id);
 
 // ---------- Persistent state (localStorage, fails gracefully) ----------
 const KEY = 'situp100.v1';
-const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic', accent: 'red' } };
+const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic', accent: 'red', minGap: 1200 } };
 function load() {
   const base = JSON.parse(JSON.stringify(DEFAULTS));
   try {
@@ -296,7 +297,7 @@ async function lockScreen() { try { lock = await navigator.wakeLock.request('scr
 function releaseLock() { try { if (lock) lock.release(); } catch (e) {} lock = null; }
 
 // ---------- Motion sensor: angle between current gravity vector and calibrated lying position ----------
-const sensor = { g: null, base: null, up: false, last: 0, listening: false };
+const sensor = { g: null, base: null, up: false, last: 0, listening: false, t: 0, aboveSince: 0, belowSince: 0 };
 async function enableSensor() {
   if (typeof DeviceMotionEvent === 'undefined') return false;
   if (typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -312,18 +313,32 @@ function angleBetween(a, b) {
 function onMotion(e) {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x == null) return;
-  const v = [a.x, a.y, a.z];
-  sensor.g = sensor.g ? sensor.g.map((c, i) => c + 0.25 * (v[i] - c)) : v; // low-pass filter isolates gravity
+  const v = [a.x, a.y, a.z], mag = Math.hypot(...v);
+  // Skip jolts (landing on the floor, fast swings): at rest the phone only feels gravity, about 9.8 m/s²
+  if (sensor.g && Math.abs(mag - 9.81) > 3) return;
+  const now = e.timeStamp || performance.now();
+  const dt = sensor.t ? Math.min(0.2, Math.max(0.001, (now - sensor.t) / 1000)) : 0.016;
+  sensor.t = now;
+  const k = dt / (0.18 + dt); // low-pass filter with a 0.18 s time constant, independent of sample rate
+  sensor.g = sensor.g ? sensor.g.map((c, i) => c + k * (v[i] - c)) : v;
   if (!sensor.base || !w) return;
   const ang = angleBetween(sensor.g, sensor.base);
   showAngle(ang);
-  const lift = st.settings.lift, low = Math.max(12, lift * 0.4);
-  if (!sensor.up && ang > lift) {           // reached the top: count the rep
-    sensor.up = true;
-    const t = Date.now();
-    if (t - sensor.last > 500) { sensor.last = t; onRep(); }
-  } else if (sensor.up && ang < low) {      // back down: re-arm for the next rep
-    sensor.up = false;
+  const lift = st.settings.lift, low = Math.max(15, lift * 0.45), t = Date.now();
+  if (!sensor.up) {
+    // Count when the angle stays above the lift threshold for 120 ms and enough time has passed since the last rep
+    if (ang > lift) {
+      sensor.aboveSince = sensor.aboveSince || t;
+      if (t - sensor.aboveSince >= 120 && t - sensor.last >= st.settings.minGap) {
+        sensor.up = true; sensor.last = t; sensor.belowSince = 0; onRep();
+      }
+    } else sensor.aboveSince = 0;
+  } else {
+    // Re-arm only after lying back down for 250 ms
+    if (ang < low) {
+      sensor.belowSince = sensor.belowSince || t;
+      if (t - sensor.belowSince >= 250) { sensor.up = false; sensor.aboveSince = 0; }
+    } else sensor.belowSince = 0;
   }
 }
 function showAngle(ang) {
@@ -357,7 +372,7 @@ function calibrate() {
   if (!w) return;
   clearInterval(w.timer);
   const resume = w.phase === 'work';
-  w.phase = 'calib'; sensor.base = null; sensor.up = false;
+  w.phase = 'calib'; sensor.base = null; sensor.up = false; sensor.aboveSince = 0; sensor.belowSince = 0;
   let n = 3;
   status('Lie down with the phone flat on your chest…');
   speak('Lie down. Starting in 3');
@@ -395,7 +410,9 @@ function endSet() {
 }
 function nextSet() {
   clearInterval(w.timer);
-  w.setIdx++; w.reps = 0; w.phase = 'work'; sensor.up = false;
+  w.setIdx++; w.reps = 0; w.phase = 'work';
+  // If still sitting up after the rest, wait until lying down before counting
+  sensor.up = !!(sensor.base && sensor.g && angleBetween(sensor.g, sensor.base) > Math.max(15, st.settings.lift * 0.45)); sensor.aboveSince = 0; sensor.belowSince = 0;
   beep(990, 0.15); speak(setCall()); renderWork();
 }
 function renderWork() {
@@ -527,6 +544,7 @@ function renderHome() {
   $('schedSel').value = st.settings.sched && SCHED[st.settings.sched] ? st.settings.sched : 'auto';
   $('restSel').value = String(st.settings.rest);
   $('liftRange').value = st.settings.lift; $('liftVal').textContent = st.settings.lift + '°';
+  $('gapSel').value = String(st.settings.minGap);
   $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep;
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
   $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
@@ -678,6 +696,7 @@ $('planSel').addEventListener('change', e => { st.settings.plan = e.target.value
 $('schedSel').addEventListener('change', e => { st.settings.sched = e.target.value; save(); renderHome(); });
 $('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });
 $('liftRange').addEventListener('input', e => { st.settings.lift = Number(e.target.value); $('liftVal').textContent = st.settings.lift + '°'; save(); });
+$('gapSel').addEventListener('change', e => { st.settings.minGap = Number(e.target.value); save(); });
 $('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
 $('beepChk').addEventListener('change', e => { st.settings.beep = e.target.checked; save(); });
 $('daySel').addEventListener('change', e => { st.day = Number(e.target.value); save(); renderHome(); });
