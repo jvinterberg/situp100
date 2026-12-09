@@ -153,7 +153,8 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label for="planSel">Plan<select id="planSel"><option value="classic">Classic ladder</option><option value="month">30-day challenge</option></select></label>
       <label for="schedSel">Training days<select id="schedSel"><option value="auto">Plan default</option><option value="eod">Every other day</option><option value="mwf">Mon · Wed · Fri</option><option value="tts">Tue · Thu · Sat</option><option value="stt">Sun · Tue · Thu</option><option value="daily">Every day</option></select></label>
       <label for="restSel">Rest between sets<select id="restSel"><option>20</option><option>25</option><option>30</option><option>45</option><option>60</option></select></label>
-      <label for="liftRange">Lift angle to count: <b id="liftVal">45°</b><input id="liftRange" type="range" min="25" max="75" step="5"></label>
+      <label for="exSel">Exercise<select id="exSel"><option value="situp">Full sit-up</option><option value="crunch">Crunch (feet up)</option></select></label>
+      <label for="liftRange">Lift angle to count: <b id="liftVal">45°</b><input id="liftRange" type="range" min="15" max="75" step="5"></label>
       <label for="gapSel">Min. time per sit-up<select id="gapSel"><option value="800">0.8 s</option><option value="1000">1.0 s</option><option value="1200">1.2 s</option><option value="1500">1.5 s</option><option value="2000">2.0 s</option></select></label>
       <label for="voiceChk">Voice counting<input id="voiceChk" type="checkbox"></label>
       <label for="beepChk">Beeps<input id="beepChk" type="checkbox"></label>
@@ -249,7 +250,7 @@ const $ = id => document.getElementById(id);
 
 // ---------- Persistent state (localStorage, fails gracefully) ----------
 const KEY = 'situp100.v1';
-const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic', accent: 'red', minGap: 1200 } };
+const DEFAULTS = { day: 0, record: 0, history: [], settings: { rest: 30, lift: 45, voice: true, beep: true, plan: 'classic', accent: 'red', minGap: 1200, exercise: 'situp', liftCrunch: 25 } };
 function load() {
   const base = JSON.parse(JSON.stringify(DEFAULTS));
   try {
@@ -324,7 +325,7 @@ function onMotion(e) {
   if (!sensor.base || !w) return;
   const ang = angleBetween(sensor.g, sensor.base);
   showAngle(ang);
-  const lift = st.settings.lift, low = Math.max(15, lift * 0.45), t = Date.now();
+  const lift = liftAngle(), low = lowAngle(), t = Date.now();
   if (!sensor.up) {
     // Count when the angle stays above the lift threshold for 120 ms and enough time has passed since the last rep
     if (ang > lift) {
@@ -364,7 +365,7 @@ async function startWorkout(mode) {
   const p = PLAN[st.day] || {};
   w = { mode, sets: mode === 'train' ? p.sets.slice() : [0], target: mode === 'test' ? p.test : 0,
         setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, sensorOk: ok, dayIdx: st.day };
-  $('angMark').style.left = (st.settings.lift / 90 * 100) + '%';
+  $('angMark').style.left = (liftAngle() / 90 * 100) + '%';
   showAngle(0);
   show('work'); lockScreen(); calibrate();
 }
@@ -389,7 +390,10 @@ function calibrate() {
     renderWork();
   }, 1000);
 }
-function setCall() { return `Set ${w.setIdx + 1} of ${w.sets.length}. ${w.sets[w.setIdx]} sit-ups. Go.`; }
+function liftAngle() { return st.settings.exercise === 'crunch' ? st.settings.liftCrunch : st.settings.lift; }
+function lowAngle() { return Math.max(8, liftAngle() * 0.45); }
+function noun() { return st.settings.exercise === 'crunch' ? 'crunches' : 'sit-ups'; }
+function setCall() { return `Set ${w.setIdx + 1} of ${w.sets.length}. ${w.sets[w.setIdx]} ${noun()}. Go.`; }
 function onRep() {
   if (!w || w.phase !== 'work') return;
   w.reps++; w.total++; beep(880, 0.07); buzz(40);
@@ -412,7 +416,7 @@ function nextSet() {
   clearInterval(w.timer);
   w.setIdx++; w.reps = 0; w.phase = 'work';
   // If still sitting up after the rest, wait until lying down before counting
-  sensor.up = !!(sensor.base && sensor.g && angleBetween(sensor.g, sensor.base) > Math.max(15, st.settings.lift * 0.45)); sensor.aboveSince = 0; sensor.belowSince = 0;
+  sensor.up = !!(sensor.base && sensor.g && angleBetween(sensor.g, sensor.base) > lowAngle()); sensor.aboveSince = 0; sensor.belowSince = 0;
   beep(990, 0.15); speak(setCall()); renderWork();
 }
 function renderWork() {
@@ -442,7 +446,7 @@ function finish() {
     label = `Day ${w.dayIdx + 1} training`;
     st.day = w.dayIdx + 1;
     title = 'Training complete';
-    text = `${w.total} sit-ups in ${w.sets.length} sets. Best set: ${best}.`;
+    text = `${w.total} ${noun()} in ${w.sets.length} sets. Best set: ${best}.`;
   } else if (m === 'test') {
     label = `Day ${w.dayIdx + 1} test (${w.target})`;
     if (w.reps >= w.target) {
@@ -450,7 +454,7 @@ function finish() {
       if (!st.levels[key].passed) st.levels[key].passed = today();
       st.day = w.dayIdx + 1;
       title = st.day >= PLAN.length ? '100 sit-ups. Plan complete!' : 'Test passed!';
-      text = `${w.reps} sit-ups in one set.`;
+      text = `${w.reps} ${noun()} in one set.`;
     } else {
       st.day = Math.max(0, w.dayIdx - 2);
       title = 'Not this time';
@@ -458,12 +462,13 @@ function finish() {
     }
   } else {
     label = 'Max test'; title = best > prevRecord ? 'New personal record!' : 'Max test done';
-    text = `${w.reps} sit-ups in one set.`;
+    text = `${w.reps} ${noun()} in one set.`;
   }
   if (m !== 'record') st.lastTrain = today();
   const secs = w.start ? Math.round((Date.now() - w.start) / 1000) : 0;
   text += ` Time: ${fmtDur(secs)}.`;
-  st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs,
+  if (st.settings.exercise === 'crunch') label += ' · crunches';
+  st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs, ex: st.settings.exercise || 'situp',
     plan: st.settings.plan, lvl: m === 'record' ? null : lvl, day: m === 'record' ? null : w.dayIdx, best, kind: m === 'record' ? 'max' : m, passed });
   st.history = st.history.slice(0, 1000);
   const fresh = visibleBadges().filter(b => earnedMap()[b.id] && !before[b.id]).map(b => b.name);
@@ -527,7 +532,7 @@ function renderHome() {
   if (done) { $('nextLbl').textContent = 'You did it'; $('nextSets').textContent = '100 in a row'; $('nextTotal').textContent = 'Keep it up with a max test now and then.'; $('startBtn').textContent = 'Start over'; }
   else if (p.rest) { $('nextLbl').textContent = 'Rest day'; $('nextSets').textContent = 'Rest day'; $('nextTotal').textContent = 'Recover before the final test.'; $('startBtn').textContent = 'Rest day done'; }
   else if (p.test) { $('nextLbl').textContent = 'Next test'; $('nextSets').textContent = `${p.test} in a row`; $('nextTotal').textContent = 'One set, no breaks'; $('startBtn').textContent = 'Start test'; }
-  else { $('nextLbl').textContent = 'Next training'; $('nextSets').textContent = p.sets.join(' – '); $('nextTotal').textContent = `${sum(p.sets)} sit-ups in ${p.sets.length} sets`; $('startBtn').textContent = 'Start training'; }
+  else { $('nextLbl').textContent = 'Next training'; $('nextSets').textContent = p.sets.join(' – '); $('nextTotal').textContent = `${sum(p.sets)} ${noun()} in ${p.sets.length} sets`; $('startBtn').textContent = 'Start training'; }
   if (!done && plan[st.day]) $('nextLbl').textContent += ' · ' + relDate(plan[st.day]);
   let lastStage = 0;
   $('planList').innerHTML = PLAN.map((q, i) => {
@@ -543,7 +548,7 @@ function renderHome() {
   $('planSel').value = st.settings.plan;
   $('schedSel').value = st.settings.sched && SCHED[st.settings.sched] ? st.settings.sched : 'auto';
   $('restSel').value = String(st.settings.rest);
-  $('liftRange').value = st.settings.lift; $('liftVal').textContent = st.settings.lift + '°';
+  $('exSel').value = st.settings.exercise; $('liftRange').value = liftAngle(); $('liftVal').textContent = liftAngle() + '°';
   $('gapSel').value = String(st.settings.minGap);
   $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep;
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
@@ -695,7 +700,16 @@ for (const b of document.querySelectorAll('.sw button')) b.addEventListener('cli
 $('planSel').addEventListener('change', e => { st.settings.plan = e.target.value; st.day = 0; usePlan(); save(); renderHome(); });
 $('schedSel').addEventListener('change', e => { st.settings.sched = e.target.value; save(); renderHome(); });
 $('restSel').addEventListener('change', e => { st.settings.rest = Number(e.target.value); save(); });
-$('liftRange').addEventListener('input', e => { st.settings.lift = Number(e.target.value); $('liftVal').textContent = st.settings.lift + '°'; save(); });
+$('liftRange').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  if (st.settings.exercise === 'crunch') st.settings.liftCrunch = v; else st.settings.lift = v;
+  $('liftVal').textContent = v + '°'; save();
+});
+$('exSel').addEventListener('change', e => {
+  st.settings.exercise = e.target.value;
+  st.settings.minGap = e.target.value === 'crunch' ? 1000 : 1200; // crunches are quicker
+  save(); renderHome();
+});
 $('gapSel').addEventListener('change', e => { st.settings.minGap = Number(e.target.value); save(); });
 $('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
 $('beepChk').addEventListener('change', e => { st.settings.beep = e.target.checked; save(); });

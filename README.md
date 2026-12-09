@@ -21,6 +21,10 @@ A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts 
 
 All data stays in the browser (`localStorage`).
 
+## Crunch mode
+
+For crunches with the feet up on a chair, the upper body only lifts about 20–35°. Choose *Crunch (feet up)* under Settings → Exercise. It has its own lift angle (default 25°) and a shorter minimum time per rep. Crunch sessions are marked in the history.
+
 ## Hosting
 
 Browsers only allow motion sensors on pages served over **HTTPS**. To host the app with GitHub Pages:
