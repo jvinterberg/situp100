@@ -284,15 +284,16 @@ function unlockSpeech() { // iOS only allows speech after an utterance started i
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
 }
 function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
-function speak(text) {
+function speak(text, queue = false) {
   if (!st.settings.voice || !('speechSynthesis' in window)) return;
   try {
     const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.1;
     // iOS Safari drops an utterance spoken right after cancel(), so cancel only when busy and wait briefly
-    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(() => speechSynthesis.speak(u), 80); }
+    if (!queue && (speechSynthesis.speaking || speechSynthesis.pending)) { speechSynthesis.cancel(); setTimeout(() => speechSynthesis.speak(u), 80); }
     else speechSynthesis.speak(u);
   } catch (e) {}
 }
+function speakAfter(text, ms) { const id = w && w.id; setTimeout(() => { if (w && w.id === id) speak(text, true); }, ms); }
 let lock = null;
 async function lockScreen() { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 function releaseLock() { try { if (lock) lock.release(); } catch (e) {} lock = null; }
@@ -364,7 +365,7 @@ async function startWorkout(mode) {
   const ok = await enableSensor();
   const p = PLAN[st.day] || {};
   w = { mode, sets: mode === 'train' ? p.sets.slice() : [0], target: mode === 'test' ? p.test : 0,
-        setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, sensorOk: ok, dayIdx: st.day };
+        setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, id: Date.now(), overtime: false, sensorOk: ok, dayIdx: st.day };
   $('angMark').style.left = (liftAngle() / 90 * 100) + '%';
   showAngle(0);
   show('work'); lockScreen(); calibrate();
@@ -374,13 +375,13 @@ function calibrate() {
   clearInterval(w.timer);
   const resume = w.phase === 'work';
   w.phase = 'calib'; sensor.base = null; sensor.up = false; sensor.aboveSince = 0; sensor.belowSince = 0;
-  let n = 3;
+  let n = 4;
   status('Lie down with the phone flat on your chest…');
-  speak('Lie down. Starting in 3');
-  renderWork(); $('cnt').textContent = n;
-  w.timer = setInterval(() => {
+  speak('Lie down.');
+  renderWork(); $('cnt').textContent = '';
+  const tick = () => {
     n--;
-    if (n > 0) { beep(660, 0.08); $('cnt').textContent = n; return; }
+    if (n > 0) { beep(660, 0.12); buzz(30); $('cnt').textContent = n; return; } // 3 – 2 – 1, one beep each
     clearInterval(w.timer);
     if (sensor.g) { sensor.base = sensor.g.slice(); status('Sensor ready. Sit up until you hear the beep, then lie back down.'); }
     else status(w.sensorOk ? 'No sensor data. Tap the big number to count each sit-up, or try Recalibrate.' : 'Motion sensor not available here. Tap the big number to count each sit-up.');
@@ -388,7 +389,8 @@ function calibrate() {
     if (!w.start) w.start = Date.now(); // clock starts when the first set begins
     if (!resume) speak(w.mode === 'train' ? setCall() : 'Go. As many as you can.');
     renderWork();
-  }, 1000);
+  };
+  w.timer = setTimeout(() => { if (!w) return; tick(); w.timer = setInterval(tick, 1000); }, 1500);
 }
 function liftAngle() { return st.settings.exercise === 'crunch' ? st.settings.liftCrunch : st.settings.lift; }
 function lowAngle() { return Math.max(8, liftAngle() * 0.45); }
@@ -397,14 +399,20 @@ function setCall() { return `Set ${w.setIdx + 1} of ${w.sets.length}. ${w.sets[w
 function onRep() {
   if (!w || w.phase !== 'work') return;
   w.reps++; w.total++; beep(880, 0.07); buzz(40);
-  if (w.mode === 'train' && w.reps >= w.sets[w.setIdx]) { renderWork(); endSet(); return; }
-  speak(String(w.reps)); renderWork();
+  speak(String(w.reps));
+  const last = w.setIdx >= w.sets.length - 1;
+  if (w.mode === 'train' && !w.overtime && w.reps >= w.sets[w.setIdx]) {
+    if (last) { // last set: goal reached, keep counting until the user taps Finish
+      w.overtime = true; w.best = Math.max(w.best, w.reps); beep(1320, 0.2); buzz(200);
+      speakAfter('Training done. Keep going, or tap Finish.', 900);
+    } else endSet();
+  }
+  renderWork();
 }
 function endSet() {
   w.best = Math.max(w.best, w.reps); beep(1320, 0.2); buzz(200);
-  if (w.setIdx >= w.sets.length - 1) { finish(); return; }
   w.phase = 'rest'; w.restLeft = st.settings.rest;
-  speak(`Set done. Rest ${w.restLeft} seconds.`); renderWork();
+  speakAfter(`Set done. Rest ${w.restLeft} seconds.`, 900); renderWork();
   w.timer = setInterval(() => {
     w.restLeft--;
     if (w.restLeft > 0 && w.restLeft <= 3) beep(660, 0.08);
@@ -425,12 +433,12 @@ function renderWork() {
   const label = { calib: 'Get ready', rest: 'Rest',
     work: train ? `Set ${w.setIdx + 1} of ${w.sets.length}` : w.mode === 'test' ? `Test: goal ${w.target}` : 'Max test' };
   $('phase').textContent = label[w.phase];
-  if (w.phase === 'work') { $('cnt').textContent = w.reps; $('tgt').textContent = train ? `of ${w.sets[w.setIdx]}` : w.mode === 'test' ? `of ${w.target}` : 'reps'; }
+  if (w.phase === 'work') { $('cnt').textContent = w.reps; $('tgt').textContent = train ? (w.overtime ? `of ${w.sets[w.setIdx]} · keep going` : `of ${w.sets[w.setIdx]}`) : w.mode === 'test' ? `of ${w.target}` : 'reps'; }
   if (w.phase === 'rest') { $('cnt').textContent = w.restLeft; $('tgt').textContent = 'sec rest · tap to skip'; }
   if (w.phase === 'calib') $('tgt').textContent = '';
   $('dots').innerHTML = train ? w.sets.map((n, i) => `<span class="${i < w.setIdx ? 'ok' : i === w.setIdx ? 'cur' : ''}">${n}</span>`).join('') : '';
   $('skipBtn').hidden = w.phase !== 'rest';
-  $('finBtn').hidden = train;
+  $('finBtn').hidden = train && !w.overtime;
 }
 function finish() {
   if (!w) return;
