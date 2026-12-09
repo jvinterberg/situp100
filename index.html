@@ -158,6 +158,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label for="gapSel">Min. time per sit-up<select id="gapSel"><option value="800">0.8 s</option><option value="1000">1.0 s</option><option value="1200">1.2 s</option><option value="1500">1.5 s</option><option value="2000">2.0 s</option></select></label>
       <label for="voiceChk">Voice counting<input id="voiceChk" type="checkbox"></label>
       <label for="beepChk">Beeps<input id="beepChk" type="checkbox"></label>
+      <label for="vibChk">Vibration<input id="vibChk" type="checkbox"></label>
       <label for="daySel">Jump to day<select id="daySel"></select></label>
       <button id="resetBtn">Reset all progress</button>
     </div>
@@ -283,7 +284,28 @@ function unlockSpeech() { // iOS only allows speech after an utterance started i
   if (!st.settings.voice || !('speechSynthesis' in window)) return;
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
 }
-function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+// Android: Vibration API. iPhone: Safari has no Vibration API, so toggle a hidden switch control,
+// which gives a system haptic tick on iOS 17.4–26.4 (Apple blocked scripted ticks in iOS 26.5).
+let hapticLabel = null;
+function iosTick() {
+  try {
+    if (!hapticLabel) {
+      hapticLabel = document.createElement('label');
+      hapticLabel.setAttribute('aria-hidden', 'true');
+      hapticLabel.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+      const i = document.createElement('input');
+      i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      hapticLabel.appendChild(i); document.body.appendChild(hapticLabel);
+    }
+    hapticLabel.click();
+  } catch (e) {}
+}
+function buzz(ms) {
+  if (st.settings.vibrate === false) return;
+  try { if (typeof navigator.vibrate === 'function' && navigator.vibrate(ms)) return; } catch (e) {}
+  iosTick();
+  if (ms >= 150) setTimeout(iosTick, 140); // longer buzz = double tick
+}
 function speak(text, queue = false) {
   if (!st.settings.voice || !('speechSynthesis' in window)) return;
   try {
@@ -558,7 +580,7 @@ function renderHome() {
   $('restSel').value = String(st.settings.rest);
   $('exSel').value = st.settings.exercise; $('liftRange').value = liftAngle(); $('liftVal').textContent = liftAngle() + '°';
   $('gapSel').value = String(st.settings.minGap);
-  $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep;
+  $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep; $('vibChk').checked = st.settings.vibrate !== false;
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
   $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
   renderStats();
@@ -721,6 +743,7 @@ $('exSel').addEventListener('change', e => {
 $('gapSel').addEventListener('change', e => { st.settings.minGap = Number(e.target.value); save(); });
 $('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
 $('beepChk').addEventListener('change', e => { st.settings.beep = e.target.checked; save(); });
+$('vibChk').addEventListener('change', e => { st.settings.vibrate = e.target.checked; save(); if (e.target.checked) buzz(60); });
 $('daySel').addEventListener('change', e => { st.day = Number(e.target.value); save(); renderHome(); });
 let resetArmed = false;
 $('resetBtn').addEventListener('click', () => {
