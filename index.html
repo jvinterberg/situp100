@@ -183,6 +183,11 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .mlbl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 .status{min-height:48px;margin:12px 0 16px;color:var(--mute)}
 #work .btns{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.slide{grid-column:1/-1;position:relative;height:64px;margin-top:6px;border-radius:32px;background:var(--card);border:2px solid var(--line);overflow:hidden;user-select:none;-webkit-user-select:none}
+.slide span{position:absolute;inset:0;display:grid;place-items:center;padding-left:56px;font-weight:600;color:var(--mute);pointer-events:none}
+.slide i{position:absolute;inset:0 auto 0 0;width:0;background:var(--acc);opacity:.28}
+.knob{position:absolute;left:4px;top:4px;width:52px;height:52px;min-height:52px;border-radius:50%;background:var(--acc);color:#1a0d08;font-size:30px;font-weight:800;line-height:1;touch-action:none;cursor:grab}
+.slide.back .knob{transition:transform .25s}.slide.back i{transition:width .25s}
 #done{text-align:center;padding-top:48px}
 #done h2{font-size:clamp(32px,9vw,46px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
 #done p{font-size:18px;color:var(--mute);margin:0 0 28px}
@@ -197,9 +202,9 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
   <div class="status" id="status"></div>
   <div class="btns">
     <button id="skipBtn" class="big" hidden>Skip rest</button>
-    <button id="finBtn" class="big">Finish</button>
+
     <button id="calBtn" class="ghost">Recalibrate</button>
-    <button id="quitBtn" class="ghost">Quit</button>
+    <div class="slide" id="slide"><i id="slideFill"></i><span id="slideTxt">Slide to stop</span><button id="slideKnob" class="knob" role="slider" aria-label="Slide to stop" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">›</button></div>
   </div>
 </section>
 
@@ -460,7 +465,8 @@ function renderWork() {
   if (w.phase === 'calib') $('tgt').textContent = '';
   $('dots').innerHTML = train ? w.sets.map((n, i) => `<span class="${i < w.setIdx ? 'ok' : i === w.setIdx ? 'cur' : ''}">${n}</span>`).join('') : '';
   $('skipBtn').hidden = w.phase !== 'rest';
-  $('finBtn').hidden = train && !w.overtime;
+  const fin = canFinish(), txt = fin ? 'Slide to finish' : train ? 'Slide to stop · not saved' : 'Slide to stop';
+  $('slideTxt').textContent = txt; $('slideKnob').setAttribute('aria-label', txt);
 }
 function finish() {
   if (!w) return;
@@ -702,9 +708,30 @@ $('counter').addEventListener('click', () => {
   onRep();
 });
 $('skipBtn').addEventListener('click', () => { if (w && w.phase === 'rest') nextSet(); });
-$('finBtn').addEventListener('click', () => { if (w && w.phase === 'work') finish(); });
+// ---------- Slide to stop / finish: a deliberate swipe instead of a single tap ----------
+function canFinish() { return !!w && w.phase === 'work' && (w.mode !== 'train' || w.overtime); }
+function slideAction() { if (!w) return; if (canFinish()) finish(); else quit(); }
+{
+  const track = $('slide'), knob = $('slideKnob'), fill = $('slideFill');
+  let x = 0, startX = 0, dragging = false;
+  const maxX = () => Math.max(1, track.clientWidth - knob.offsetWidth - 8);
+  const setX = v => {
+    x = Math.max(0, Math.min(maxX(), v));
+    knob.style.transform = `translateX(${x}px)`; fill.style.width = (x + 30) + 'px';
+    knob.setAttribute('aria-valuenow', String(Math.round(x / maxX() * 100)));
+  };
+  const reset = () => { track.classList.add('back'); setX(0); setTimeout(() => track.classList.remove('back'), 260); };
+  const complete = () => { buzz(60); reset(); slideAction(); };
+  knob.addEventListener('pointerdown', e => { dragging = true; startX = e.clientX - x; track.classList.remove('back'); try { knob.setPointerCapture(e.pointerId); } catch (err) {} });
+  knob.addEventListener('pointermove', e => { if (dragging) setX(e.clientX - startX); });
+  knob.addEventListener('pointerup', () => { if (!dragging) return; dragging = false; if (x >= maxX() * 0.9) complete(); else reset(); });
+  knob.addEventListener('pointercancel', () => { dragging = false; reset(); });
+  knob.addEventListener('keydown', e => { // keyboard: four presses of the right arrow complete the slide
+    if (e.key === 'ArrowRight') { e.preventDefault(); setX(x + maxX() / 4); if (x >= maxX() * 0.99) complete(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'Escape') { e.preventDefault(); reset(); }
+  });
+}
 $('calBtn').addEventListener('click', () => { if (w && w.phase !== 'rest') calibrate(); });
-$('quitBtn').addEventListener('click', quit);
 $('homeBtn').addEventListener('click', () => { renderHome(); show('home'); });
 for (const b of document.querySelectorAll('.nav button')) b.addEventListener('click', () => openTab(b.dataset.t));
 $('gear').addEventListener('click', () => openTab($('tabSet').hidden ? 'tabSet' : lastTab));

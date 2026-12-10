@@ -9,6 +9,7 @@ A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts 
   - *Classic ladder*: Runtastic-style levels 1 and 2 plus a level 3, ending with a 100 test. Train every other day.
   - *30-day challenge*: a compressed plan for daily training.
 - **Rest timer** between sets. Tap the countdown or use *Skip rest* to start the next set early.
+- **Slide to stop**: a workout ends only with a deliberate swipe, never a single tap. Before the goal is reached the slider stops without saving; once it is reached (and in tests and max tests) it finishes and saves.
 - **Tests**: if you fail a level test, the plan moves back two days.
 - **Progress** by level, month, year or in total: total sit-ups, total time, average per session, session count and a bar chart. In the Level view the chart has one column per plan day, like the original app. A level overview shows when each level was started and passed, and how many days it took.
 - **Achievements**: badges for sessions, levels passed, reps in one set, total reps, consistency and time of day, each with the date it was earned.
