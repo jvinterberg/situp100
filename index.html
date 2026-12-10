@@ -107,6 +107,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .plan li.pick{cursor:pointer}.plan li.pick:hover{background:var(--card)}
 .plan li.sel{outline:2px solid var(--acc);outline-offset:-2px}
 .plan li .go{grid-column:1/-1;justify-self:start;min-height:40px;padding:0 16px;margin-top:6px;background:var(--acc);color:#1a0d08;font-weight:800;font-size:15px}
+.ver{text-align:center;color:var(--mute);font-size:13px;margin:14px 0 0}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
@@ -163,6 +164,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <button id="resetBtn">Reset all progress</button>
     </div>
   <button id="setDone" class="big" style="width:100%;margin-top:8px">Done</button>
+  <p class="ver" id="ver"></p>
 </div>
 </section>
 
@@ -231,6 +233,9 @@ main{padding-bottom:96px}
 <script>
 {
 // ---------- Plans: descending ladder sets, test at the end of each level ----------
+// ---------- App version: bump on every release ----------
+const APP_VERSION = '1.0.0', APP_DATE = '2026-12-10';
+
 const S = (stage, sets) => ({ stage, sets }), T = (stage, test) => ({ stage, test });
 // Classic: Runtastic level 1 and 2 as recorded, plus a level 3 in the same style. Train every other day.
 const CLASSIC = [
@@ -779,6 +784,7 @@ $('resetBtn').addEventListener('click', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && w) lockScreen(); });
 
+$('ver').textContent = `Sit-Up 100 · version ${APP_VERSION} · ${APP_DATE}`;
 applyAccent();
 renderHome();
 }

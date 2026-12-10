@@ -38,3 +38,12 @@ Browsers only allow motion sensors on pages served over **HTTPS**. To host the a
 ## Tuning
 
 If reps are counted too easily, raise the lift angle under Settings. If they are missed, lower it. The meter under the counter shows your angle live.
+
+## Version
+
+The version is shown at the bottom of Settings and set in `APP_VERSION` at the top of the script. Bump it with every release so you can tell whether the phone has loaded the latest version.
+
+## Changelog
+
+### 1.0.0 – 2026-12-10
+First release: motion-sensor rep counting with jolt filtering, classic ladder and 30-day plans, crunch mode, training calendar with rest days, rest timer, voice and beep cues, progress statistics, level milestones, achievements, colour themes, slide to stop/finish.
