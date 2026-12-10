@@ -108,6 +108,12 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .plan li.sel{outline:2px solid var(--acc);outline-offset:-2px}
 .plan li .go{grid-column:1/-1;justify-self:start;min-height:40px;padding:0 16px;margin-top:6px;background:var(--acc);color:#1a0d08;font-weight:800;font-size:15px}
 .ver{text-align:center;color:var(--mute);font-size:13px;margin:14px 0 0}
+.sh{font-size:17px;font-weight:800;margin:14px 0 -4px}
+.note{margin:0;font-size:14px;color:var(--mute)}.note:empty{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.filebtn{display:grid!important;place-items:center;min-height:44px;border-radius:14px;cursor:pointer;justify-content:center!important}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#dbgShare:disabled{opacity:.45}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
@@ -161,6 +167,16 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label for="beepChk">Beeps<input id="beepChk" type="checkbox"></label>
       <label for="vibChk">Vibration<input id="vibChk" type="checkbox"></label>
       <label for="daySel">Jump to day<select id="daySel"></select></label>
+      <h3 class="sh">Backup</h3>
+      <p class="note" id="bkInfo"></p>
+      <div class="two"><button id="bkExport" class="ghost">Export backup</button><label class="ghost filebtn" for="bkFile">Import backup<input id="bkFile" type="file" accept=".json,application/json"></label></div>
+      <p class="note" id="bkMsg" aria-live="polite"></p>
+      <button id="bkConfirm" class="big" hidden>Replace my data with this backup</button>
+      <h3 class="sh">Diagnostics</h3>
+      <label for="dbgChk">Record sensor data<input id="dbgChk" type="checkbox"></label>
+      <p class="note" id="dbgInfo" aria-live="polite"></p>
+      <button id="dbgShare" class="ghost">Share last recording</button>
+      <h3 class="sh">Danger zone</h3>
       <button id="resetBtn">Reset all progress</button>
     </div>
   <button id="setDone" class="big" style="width:100%;margin-top:8px">Done</button>
@@ -234,7 +250,7 @@ main{padding-bottom:96px}
 {
 // ---------- Plans: descending ladder sets, test at the end of each level ----------
 // ---------- App version: bump on every release ----------
-const APP_VERSION = '1.0.0', APP_DATE = '2026-12-10';
+const APP_VERSION = '1.1.0', APP_DATE = '2026-12-10';
 
 const S = (stage, sets) => ({ stage, sets }), T = (stage, test) => ({ stage, test });
 // Classic: Runtastic level 1 and 2 as recorded, plus a level 3 in the same style. Train every other day.
@@ -331,6 +347,7 @@ async function lockScreen() { try { lock = await navigator.wakeLock.request('scr
 function releaseLock() { try { if (lock) lock.release(); } catch (e) {} lock = null; }
 
 // ---------- Motion sensor: angle between current gravity vector and calibrated lying position ----------
+let rec = null, lastRec = null; // debug sensor recording
 const sensor = { g: null, base: null, up: false, last: 0, listening: false, t: 0, aboveSince: 0, belowSince: 0 };
 async function enableSensor() {
   if (typeof DeviceMotionEvent === 'undefined') return false;
@@ -348,8 +365,10 @@ function onMotion(e) {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x == null) return;
   const v = [a.x, a.y, a.z], mag = Math.hypot(...v);
+  const R = rec && w ? [Math.round(performance.now() - rec.t0), v[0].toFixed(2), v[1].toFixed(2), v[2].toFixed(2), '', w.phase, ''] : null;
+  if (R) { rec.rows.push(R); if (rec.rows.length > 60000) rec.rows.shift(); } // cap ~15 min at 60 Hz
   // Skip jolts (landing on the floor, fast swings): at rest the phone only feels gravity, about 9.8 m/s²
-  if (sensor.g && Math.abs(mag - 9.81) > 3) return;
+  if (sensor.g && Math.abs(mag - 9.81) > 3) { if (R) R[6] = 'jolt'; return; }
   const now = e.timeStamp || performance.now();
   const dt = sensor.t ? Math.min(0.2, Math.max(0.001, (now - sensor.t) / 1000)) : 0.016;
   sensor.t = now;
@@ -357,6 +376,7 @@ function onMotion(e) {
   sensor.g = sensor.g ? sensor.g.map((c, i) => c + k * (v[i] - c)) : v;
   if (!sensor.base || !w) return;
   const ang = angleBetween(sensor.g, sensor.base);
+  if (R) R[4] = ang.toFixed(1);
   showAngle(ang);
   const lift = liftAngle(), low = lowAngle(), t = Date.now();
   if (!sensor.up) {
@@ -364,14 +384,14 @@ function onMotion(e) {
     if (ang > lift) {
       sensor.aboveSince = sensor.aboveSince || t;
       if (t - sensor.aboveSince >= 120 && t - sensor.last >= st.settings.minGap) {
-        sensor.up = true; sensor.last = t; sensor.belowSince = 0; onRep();
+        sensor.up = true; sensor.last = t; sensor.belowSince = 0; if (R) R[6] = 'rep'; onRep();
       }
     } else sensor.aboveSince = 0;
   } else {
     // Re-arm only after lying back down for 250 ms
     if (ang < low) {
       sensor.belowSince = sensor.belowSince || t;
-      if (t - sensor.belowSince >= 250) { sensor.up = false; sensor.aboveSince = 0; }
+      if (t - sensor.belowSince >= 250) { sensor.up = false; sensor.aboveSince = 0; if (R) R[6] = 'rearm'; }
     } else sensor.belowSince = 0;
   }
 }
@@ -392,10 +412,18 @@ function openTab(id) {
 }
 function status(t) { $('status').textContent = t; }
 
+function closeRec(how) {
+  if (!rec || !w) return;
+  rec.meta.counted = w.total; rec.meta.ended = how; rec.meta.seconds = Math.round((performance.now() - rec.t0) / 1000);
+  lastRec = rec; rec = null; renderDiag();
+}
 async function startWorkout(mode) {
   unlockAudio(); unlockSpeech(); // must run before the first await to count as part of the tap
   const ok = await enableSensor();
   const p = PLAN[st.day] || {};
+  rec = st.settings.debug ? { t0: performance.now(), rows: [], started: new Date(), meta: {
+    mode, day: st.day + 1, plan: st.settings.plan, exercise: st.settings.exercise, lift: liftAngle(), low: lowAngle(),
+    minGap: st.settings.minGap, ua: navigator.userAgent, version: APP_VERSION } } : null;
   w = { mode, sets: mode === 'train' ? p.sets.slice() : [0], target: mode === 'test' ? p.test : 0,
         setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, id: Date.now(), overtime: false, sensorOk: ok, dayIdx: st.day };
   $('angMark').style.left = (liftAngle() / 90 * 100) + '%';
@@ -475,6 +503,7 @@ function renderWork() {
 }
 function finish() {
   if (!w) return;
+  closeRec('finished');
   clearInterval(w.timer);
   const before = earnedMap();
   const m = w.mode, best = Math.max(w.best, w.reps), prevRecord = st.record;
@@ -519,7 +548,7 @@ function finish() {
   $('doneTitle').textContent = title; $('doneText').textContent = text;
   show('done');
 }
-function quit() { if (w) clearInterval(w.timer); w = null; releaseLock(); try { speechSynthesis.cancel(); } catch (e) {} renderHome(); show('home'); }
+function quit() { if (w) closeRec('stopped'); if (w) clearInterval(w.timer); w = null; releaseLock(); try { speechSynthesis.cancel(); } catch (e) {} renderHome(); show('home'); }
 
 // ---------- Home screen ----------
 function describe(p) { return p.rest ? 'Rest day' : p.test ? `Test: ${p.test} in a row` : p.sets.join('–'); }
@@ -594,7 +623,7 @@ function renderHome() {
   $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep; $('vibChk').checked = st.settings.vibrate !== false;
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
   $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
-  renderStats();
+  renderStats(); renderBackup(); renderDiag();
 }
 // ---------- Progress statistics ----------
 let period = 'level';
@@ -697,6 +726,80 @@ function renderBadges() {
   $('badgeSum').textContent = `Achievements (${list.filter(b => e[b.id]).length} of ${list.length})`;
   $('badges').innerHTML = list.map(b => `<div class="badge${b.lvl ? ' lvl' : ''}${e[b.id] ? '' : ' off'}"><b>${b.ic}</b><span>${b.name}</span><small>${e[b.id] ? esc(e[b.id]) : 'Locked'}</small></div>`).join('');
 }
+// ---------- Files: share sheet on phones, download elsewhere ----------
+async function saveFile(name, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  try {
+    const f = new File([blob], name, { type: mime });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return 'shared'; }
+  } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return 'downloaded';
+  } catch (e) { return 'failed'; }
+}
+function stamp() { const d = new Date(); return `${today()}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`; }
+
+// ---------- Backup: export all data to a JSON file, import it again ----------
+function renderBackup() {
+  const n = st.history.filter(h => h.kind !== 'rest').length;
+  $('bkInfo').textContent = `${plural(n, 'session')} stored on this phone. Last backup: ${st.lastBackup ? st.lastBackup : 'never'}.`;
+}
+async function exportBackup() {
+  st.lastBackup = today(); save();
+  const data = { app: 'situp100', format: 1, version: APP_VERSION, exported: new Date().toISOString(), state: st };
+  const r = await saveFile(`situp100-backup-${stamp()}.json`, JSON.stringify(data, null, 1), 'application/json');
+  $('bkMsg').textContent = r === 'cancelled' ? 'Export cancelled.' : r === 'failed' ? 'Export failed on this device.' : 'Backup created. Keep the file somewhere safe, for example in iCloud Drive or OneDrive.';
+  renderBackup();
+}
+let pendingImport = null;
+function readImport(file) {
+  pendingImport = null; $('bkConfirm').hidden = true;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(String(r.result));
+      if (!d || d.app !== 'situp100' || !d.state || !Array.isArray(d.state.history)) throw new Error('not a Sit-Up 100 backup');
+      pendingImport = d.state;
+      const n = d.state.history.filter(h => h.kind !== 'rest').length;
+      $('bkMsg').textContent = `Backup from ${String(d.exported || '').slice(0, 10) || 'unknown date'} with ${plural(n, 'session')}, day ${(Number(d.state.day) || 0) + 1} of the plan. Importing replaces all data on this phone.`;
+      $('bkConfirm').hidden = false;
+    } catch (e) { $('bkMsg').textContent = 'That file is not a Sit-Up 100 backup.'; }
+  };
+  r.onerror = () => { $('bkMsg').textContent = 'Could not read the file.'; };
+  r.readAsText(file);
+}
+function confirmImport() {
+  if (!pendingImport) return;
+  const base = JSON.parse(JSON.stringify(DEFAULTS));
+  st = { ...base, ...pendingImport, settings: { ...base.settings, ...(pendingImport.settings || {}) } };
+  pendingImport = null; save(); usePlan(); applyAccent(); renderHome();
+  $('bkConfirm').hidden = true; $('bkMsg').textContent = 'Backup imported.';
+}
+
+// ---------- Diagnostics: record raw sensor data during a workout ----------
+function renderDiag() {
+  $('dbgChk').checked = !!st.settings.debug;
+  $('dbgShare').disabled = !lastRec;
+  $('dbgInfo').textContent = lastRec
+    ? `Last recording: ${lastRec.meta.mode}, ${lastRec.meta.seconds} s, ${lastRec.rows.length} samples, counted ${lastRec.meta.counted}.`
+    : st.settings.debug ? 'Recording is on. Do a workout, then share the recording here.' : 'Turn on to record the sensor during your next workout.';
+}
+async function shareRecording() {
+  if (!lastRec) return;
+  const m = lastRec.meta;
+  const head = [
+    `# Sit-Up 100 sensor recording, version ${m.version}`, `# started: ${lastRec.started.toISOString()}`,
+    `# mode: ${m.mode}, plan: ${m.plan}, day: ${m.day}, exercise: ${m.exercise}`,
+    `# lift: ${m.lift}, rearm below: ${m.low.toFixed(1)}, min gap ms: ${m.minGap}`,
+    `# counted: ${m.counted}, ended: ${m.ended}, seconds: ${m.seconds}`, `# device: ${m.ua}`,
+    `# actual reps done: (write the real number here)`, 't_ms,ax,ay,az,angle,phase,event'
+  ];
+  const r = await saveFile(`situp100-sensor-${stamp()}.csv`, head.concat(lastRec.rows.map(x => x.join(','))).join('\n'), 'text/csv');
+  $('dbgInfo').textContent = r === 'cancelled' ? 'Sharing cancelled.' : r === 'failed' ? 'Sharing failed on this device.' : 'Recording shared.';
+}
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 // ---------- Events ----------
@@ -709,6 +812,7 @@ $('startBtn').addEventListener('click', () => {
 $('maxBtn').addEventListener('click', () => startWorkout('record'));
 $('counter').addEventListener('click', () => {
   unlockAudio();
+  if (rec && w && w.phase === 'work') rec.rows.push([Math.round(performance.now() - rec.t0), '', '', '', '', w.phase, 'tap']);
   if (w && w.phase === 'rest') { nextSet(); return; } // tap the countdown to skip the rest
   onRep();
 });
@@ -775,6 +879,11 @@ $('exSel').addEventListener('change', e => {
 $('gapSel').addEventListener('change', e => { st.settings.minGap = Number(e.target.value); save(); });
 $('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
 $('beepChk').addEventListener('change', e => { st.settings.beep = e.target.checked; save(); });
+$('bkExport').addEventListener('click', exportBackup);
+$('bkFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) readImport(f); e.target.value = ''; });
+$('bkConfirm').addEventListener('click', confirmImport);
+$('dbgChk').addEventListener('change', e => { st.settings.debug = e.target.checked; save(); renderDiag(); });
+$('dbgShare').addEventListener('click', shareRecording);
 $('vibChk').addEventListener('change', e => { st.settings.vibrate = e.target.checked; save(); if (e.target.checked) buzz(60); });
 $('daySel').addEventListener('change', e => { st.day = Number(e.target.value); save(); renderHome(); });
 let resetArmed = false;

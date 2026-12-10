@@ -20,7 +20,7 @@ A single-file web app that trains you from 0 to 100 sit-ups in a row. It counts 
 - **Layout**: bottom bar with History, Workout and Me. Settings sit behind the gear in the header.
 - **Voice counting and beeps** through the phone's built-in speech engine, plus a screen wake lock during workouts.
 
-All data stays in the browser (`localStorage`).
+All data stays in the browser (`localStorage`). Use *Export backup* under Settings to keep a copy, and *Import backup* to restore it.
 
 ## Crunch mode
 
@@ -44,6 +44,10 @@ If reps are counted too easily, raise the lift angle under Settings. If they are
 The version is shown at the bottom of Settings and set in `APP_VERSION` at the top of the script. Bump it with every release so you can tell whether the phone has loaded the latest version.
 
 ## Changelog
+
+### 1.1.0 – 2026-12-10
+- Backup: export all data to a JSON file (share sheet on phones) and import it again on the same or a new phone.
+- Diagnostics: optional recording of raw accelerometer data, filtered angle and detection events during a workout, shared as CSV for tuning the rep detection.
 
 ### 1.0.0 – 2026-12-10
 First release: motion-sensor rep counting with jolt filtering, classic ladder and 30-day plans, crunch mode, training calendar with rest days, rest timer, voice and beep cues, progress statistics, level milestones, achievements, colour themes, slide to stop/finish.
