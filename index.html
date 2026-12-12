@@ -114,10 +114,18 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .filebtn{display:grid!important;place-items:center;min-height:44px;border-radius:14px;cursor:pointer;justify-content:center!important}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #dbgShare:disabled{opacity:.45}
+.cb{margin:18px 0 0;padding:16px 18px;border-radius:18px;border:2px solid var(--acc);background:var(--card)}
+.cb b{font-size:19px;font-weight:800}.cb p{margin:6px 0 12px;color:var(--mute)}
+.cb .big{font-size:16px;min-height:52px}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
 <div id="tabWork" class="tab">
+  <div class="cb" id="comeback" hidden>
+    <b>Welcome back</b>
+    <p id="cbText"></p>
+    <div class="two"><button id="cbGo" class="big"></button><button id="cbSkip" class="ghost">Continue anyway</button></div>
+  </div>
   <div class="prog"><span id="dayLbl">Day 1</span><span id="stageLbl">Level 1</span></div>
   <div class="bar"><i id="barFill"></i></div>
   <div class="card">
@@ -250,7 +258,7 @@ main{padding-bottom:96px}
 {
 // ---------- Plans: descending ladder sets, test at the end of each level ----------
 // ---------- App version: bump on every release ----------
-const APP_VERSION = '1.1.0', APP_DATE = '2026-12-10';
+const APP_VERSION = '1.2.0', APP_DATE = '2026-12-12';
 
 const S = (stage, sets) => ({ stage, sets }), T = (stage, test) => ({ stage, test });
 // Classic: Runtastic level 1 and 2 as recorded, plus a level 3 in the same style. Train every other day.
@@ -417,7 +425,7 @@ function closeRec(how) {
   rec.meta.counted = w.total; rec.meta.ended = how; rec.meta.seconds = Math.round((performance.now() - rec.t0) / 1000);
   lastRec = rec; rec = null; renderDiag();
 }
-async function startWorkout(mode) {
+async function startWorkout(mode, opts = {}) {
   unlockAudio(); unlockSpeech(); // must run before the first await to count as part of the tap
   const ok = await enableSensor();
   const p = PLAN[st.day] || {};
@@ -425,7 +433,7 @@ async function startWorkout(mode) {
     mode, day: st.day + 1, plan: st.settings.plan, exercise: st.settings.exercise, lift: liftAngle(), low: lowAngle(),
     minGap: st.settings.minGap, ua: navigator.userAgent, version: APP_VERSION } } : null;
   w = { mode, sets: mode === 'train' ? p.sets.slice() : [0], target: mode === 'test' ? p.test : 0,
-        setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, id: Date.now(), overtime: false, sensorOk: ok, dayIdx: st.day };
+        setIdx: 0, reps: 0, total: 0, best: 0, phase: 'calib', timer: null, id: Date.now(), overtime: false, sensorOk: ok, dayIdx: st.day, placement: !!opts.placement };
   $('angMark').style.left = (liftAngle() / 90 * 100) + '%';
   showAngle(0);
   show('work'); lockScreen(); calibrate();
@@ -531,8 +539,13 @@ function finish() {
       text = `${w.reps} of ${w.target}. Repeat the last two training days and try again.`;
     }
   } else {
-    label = 'Max test'; title = best > prevRecord ? 'New personal record!' : 'Max test done';
+    label = w.placement ? 'Placement test' : 'Max test'; title = best > prevRecord ? 'New personal record!' : 'Max test done';
     text = `${w.reps} ${noun()} in one set.`;
+    if (w.placement) { // after a long break: place in the plan from the result, never further ahead than before
+      const target = Math.min(st.day, placementDay(w.reps));
+      text += target < st.day ? ` You continue from day ${target + 1} (level ${PLAN[target].stage}).` : ` You continue from day ${st.day + 1}.`;
+      st.day = target; st.lastTrain = today(); st.comebackSeen = today();
+    }
   }
   if (m !== 'record') st.lastTrain = today();
   const secs = w.start ? Math.round((Date.now() - w.start) / 1000) : 0;
@@ -590,6 +603,29 @@ function fmtDate(d) {
   return d.toLocaleDateString('en-GB', o);
 }
 function relDate(d) { const n = daysBetween(today(), `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : fmtDate(d); }
+// ---------- Comeback after missed workouts ----------
+function levelStart(L) { return Math.max(0, PLAN.findIndex(p => p.stage === L)); }
+function placementDay(reps) { // start of the first level whose test the result does not pass
+  let L = 1;
+  for (const p of PLAN) if (p.test && reps >= p.test) L = p.stage + 1;
+  return L > levels() ? PLAN.length - 1 : levelStart(L);
+}
+function comeback() {
+  if (!st.lastTrain || st.day <= 0 || st.day >= PLAN.length || st.comebackSeen === st.lastTrain) return null;
+  const gap = daysBetween(st.lastTrain, today()), L = curLevel();
+  if (gap < 7) return null;
+  if (gap >= 28) return { gap, test: true };
+  const target = gap >= 14 ? levelStart(L) : Math.max(levelStart(L), st.day - 2);
+  return target < st.day ? { gap, target } : null;
+}
+function renderComeback() {
+  const c = comeback();
+  $('comeback').hidden = !c;
+  if (!c) return;
+  const since = `It's been ${c.gap} days since your last workout.`;
+  if (c.test) { $('cbText').textContent = `${since} Do a max test, and the app puts you at the right place in the plan.`; $('cbGo').textContent = 'Do a max test'; }
+  else { $('cbText').textContent = `${since} Suggested: ${c.target === levelStart(curLevel()) ? `restart level ${curLevel()}` : 'go back two training days'} (day ${c.target + 1}).`; $('cbGo').textContent = `Go back to day ${c.target + 1}`; }
+}
 let pickDay = -1;
 function renderHome() {
   const plan = schedule(), dd = doneDates();
@@ -623,7 +659,7 @@ function renderHome() {
   $('voiceChk').checked = st.settings.voice; $('beepChk').checked = st.settings.beep; $('vibChk').checked = st.settings.vibrate !== false;
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
   $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
-  renderStats(); renderBackup(); renderDiag();
+  renderStats(); renderBackup(); renderDiag(); renderComeback();
 }
 // ---------- Progress statistics ----------
 let period = 'level';
@@ -879,6 +915,12 @@ $('exSel').addEventListener('change', e => {
 $('gapSel').addEventListener('change', e => { st.settings.minGap = Number(e.target.value); save(); });
 $('voiceChk').addEventListener('change', e => { st.settings.voice = e.target.checked; save(); });
 $('beepChk').addEventListener('change', e => { st.settings.beep = e.target.checked; save(); });
+$('cbGo').addEventListener('click', () => {
+  const c = comeback(); if (!c) return;
+  if (c.test) { startWorkout('record', { placement: true }); return; }
+  st.day = c.target; st.comebackSeen = st.lastTrain; save(); renderHome();
+});
+$('cbSkip').addEventListener('click', () => { st.comebackSeen = st.lastTrain; save(); renderHome(); });
 $('bkExport').addEventListener('click', exportBackup);
 $('bkFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) readImport(f); e.target.value = ''; });
 $('bkConfirm').addEventListener('click', confirmImport);

@@ -45,6 +45,9 @@ The version is shown at the bottom of Settings and set in `APP_VERSION` at the t
 
 ## Changelog
 
+### 1.2.0 – 2026-12-12
+- Comeback after missed workouts: after 7–13 days the app suggests going back two training days, after 14–27 days restarting the current level, and after 28 days or more a placement max test that puts you at the start of the right level. Every suggestion can be skipped with *Continue anyway*.
+
 ### 1.1.0 – 2026-12-10
 - Backup: export all data to a JSON file (share sheet on phones) and import it again on the same or a new phone.
 - Diagnostics: optional recording of raw accelerometer data, filtered angle and detection events during a workout, shared as CSV for tuning the rep detection.
