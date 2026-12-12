@@ -117,6 +117,9 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .cb{margin:18px 0 0;padding:16px 18px;border-radius:18px;border:2px solid var(--acc);background:var(--card)}
 .cb b{font-size:19px;font-weight:800}.cb p{margin:6px 0 12px;color:var(--mute)}
 .cb .big{font-size:16px;min-height:52px}
+.set input[type=text]{width:55%;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px}
+.howto summary{padding:6px 0;font-size:15px}.howto ol{margin:4px 0 8px;padding-left:20px;font-size:15px}.howto li{margin:6px 0}
+#done .hk{width:100%;margin-bottom:10px}#done .note{margin:-2px 0 14px;text-align:center}
 #resetBtn{background:transparent;border:2px solid var(--acc2);color:var(--acc2);font-weight:600}
 </style>
 <section id="home">
@@ -175,6 +178,20 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label for="beepChk">Beeps<input id="beepChk" type="checkbox"></label>
       <label for="vibChk">Vibration<input id="vibChk" type="checkbox"></label>
       <label for="daySel">Jump to day<select id="daySel"></select></label>
+      <div id="hkSec" class="set" hidden>
+        <h3 class="sh">Apple Health</h3>
+        <label for="hkChk">Show "Add to Apple Health"<input id="hkChk" type="checkbox"></label>
+        <label for="hkName">Shortcut name<input id="hkName" type="text" autocomplete="off" spellcheck="false"></label>
+        <details class="howto"><summary>How to create the shortcut</summary>
+          <ol>
+            <li>Open the <b>Shortcuts</b> app, tap <b>+</b> and name the shortcut exactly as above (default <b>Log Sit-Ups</b>).</li>
+            <li>Add the action <b>Get Numbers from Input</b>. Its input must be <b>Shortcut Input</b>. If Shortcuts asks which input to receive, choose <b>Text</b>.</li>
+            <li>Add the action <b>Log Workout</b>. Set the type to <b>Core Training</b>, the date to <b>Current Date</b>, and the duration to the <b>Numbers</b> variable in <b>minutes</b>. Leave calories and distance empty.</li>
+            <li>Tap <b>Done</b>. The first time the shortcut runs, allow it to write workouts to Health.</li>
+          </ol>
+          <p class="note">After a workout, tap <b>Add to Apple Health</b>. The app sends the workout length in minutes to the shortcut. Return to the app with the back link in the top-left corner.</p>
+        </details>
+      </div>
       <h3 class="sh">Backup</h3>
       <p class="note" id="bkInfo"></p>
       <div class="two"><button id="bkExport" class="ghost">Export backup</button><label class="ghost filebtn" for="bkFile">Import backup<input id="bkFile" type="file" accept=".json,application/json"></label></div>
@@ -193,10 +210,12 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 </section>
 
 <style>
-#work{text-align:center;padding-top:18px}
+#work{text-align:center;padding-top:12px}
+#work .status{min-height:0;margin:8px 0 10px;font-size:14px}
+#work .btns{gap:8px}
 .phase{font-weight:800;font-size:22px}
-.counter{display:grid;place-items:center;width:min(78vw,320px);aspect-ratio:1;margin:18px auto;border-radius:50%;background:var(--card);border:10px solid var(--acc);box-shadow:inset 0 -10px 0 rgba(0,0,0,.08)}
-.counter span{font-size:clamp(88px,30vw,140px);font-weight:800;line-height:.9;font-variant-numeric:tabular-nums}
+.counter{display:grid;place-items:center;width:min(78vw,320px,34svh);aspect-ratio:1;margin:12px auto;border-radius:50%;background:var(--card);border:10px solid var(--acc);box-shadow:inset 0 -10px 0 rgba(0,0,0,.08)}
+.counter span{font-size:clamp(64px,min(30vw,13svh),140px);font-weight:800;line-height:.9;font-variant-numeric:tabular-nums}
 .counter small{font-size:20px;color:var(--mute);margin-top:-30%}
 .counter:active{transform:scale(.98)}
 .dots{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:16px}
@@ -237,6 +256,8 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 <section id="done" hidden>
   <h2 id="doneTitle">Training complete</h2>
   <p id="doneText"></p>
+  <button id="hkBtn" class="big alt hk" hidden>Add to Apple Health</button>
+  <p class="note" id="hkMsg" aria-live="polite"></p>
   <button id="homeBtn" class="big">Back to plan</button>
 </section>
 </main>
@@ -258,7 +279,7 @@ main{padding-bottom:96px}
 {
 // ---------- Plans: descending ladder sets, test at the end of each level ----------
 // ---------- App version: bump on every release ----------
-const APP_VERSION = '1.2.0', APP_DATE = '2026-12-12';
+const APP_VERSION = '1.3.0', APP_DATE = '2026-12-12';
 
 const S = (stage, sets) => ({ stage, sets }), T = (stage, test) => ({ stage, test });
 // Classic: Runtastic level 1 and 2 as recorded, plus a level 3 in the same style. Train every other day.
@@ -551,13 +572,15 @@ function finish() {
   const secs = w.start ? Math.round((Date.now() - w.start) / 1000) : 0;
   text += ` Time: ${fmtDur(secs)}.`;
   if (st.settings.exercise === 'crunch') label += ' · crunches';
-  st.history.unshift({ date: today(), time: clock(), label, total: w.total, secs, ex: st.settings.exercise || 'situp',
+  st.history.unshift({ id: Date.now(), date: today(), time: clock(), label, total: w.total, secs, ex: st.settings.exercise || 'situp',
     plan: st.settings.plan, lvl: m === 'record' ? null : lvl, day: m === 'record' ? null : w.dayIdx, best, kind: m === 'record' ? 'max' : m, passed });
   st.history = st.history.slice(0, 1000);
   const fresh = visibleBadges().filter(b => earnedMap()[b.id] && !before[b.id]).map(b => b.name);
   if (fresh.length) text += ` New achievement: ${fresh.join(', ')}.`;
   save(); speak(title); buzz(300);
   w = null; releaseLock();
+  lastSession = { id: st.history[0].id, secs };
+  renderHealthDone();
   $('doneTitle').textContent = title; $('doneText').textContent = text;
   show('done');
 }
@@ -660,6 +683,7 @@ function renderHome() {
   $('daySel').innerHTML = PLAN.map((q, i) => `<option value="${i}">Day ${i + 1}: ${describe(q)}</option>`).join('');
   $('daySel').value = String(Math.min(st.day, PLAN.length - 1));
   renderStats(); renderBackup(); renderDiag(); renderComeback();
+  $('hkSec').hidden = !isIOS(); $('hkChk').checked = !!st.settings.health; $('hkName').value = st.settings.healthName || 'Log Sit-Ups';
 }
 // ---------- Progress statistics ----------
 let period = 'level';
@@ -762,6 +786,25 @@ function renderBadges() {
   $('badgeSum').textContent = `Achievements (${list.filter(b => e[b.id]).length} of ${list.length})`;
   $('badges').innerHTML = list.map(b => `<div class="badge${b.lvl ? ' lvl' : ''}${e[b.id] ? '' : ' off'}"><b>${b.ic}</b><span>${b.name}</span><small>${e[b.id] ? esc(e[b.id]) : 'Locked'}</small></div>`).join('');
 }
+// ---------- Apple Health via the Shortcuts app (iPhone and iPad only) ----------
+function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+let lastSession = null;
+function renderHealthDone() {
+  const show = isIOS() && st.settings.health && lastSession && lastSession.secs > 0;
+  $('hkBtn').hidden = !show; $('hkBtn').disabled = false; $('hkBtn').textContent = 'Add to Apple Health';
+  $('hkMsg').textContent = '';
+}
+function sendToHealth() {
+  if (!lastSession) return;
+  const minutes = Math.max(1, Math.round(lastSession.secs / 60));
+  const name = (st.settings.healthName || 'Log Sit-Ups').trim();
+  const url = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${minutes}`;
+  $('hkBtn').disabled = true; $('hkBtn').textContent = 'Sent to Shortcuts';
+  $('hkMsg').textContent = `${minutes} min sent to the "${name}" shortcut. If nothing happens, check the shortcut name under Settings.`;
+  const h = st.history.find(x => x.id === lastSession.id); if (h) { h.health = true; save(); }
+  window.location.href = url;
+}
+
 // ---------- Files: share sheet on phones, download elsewhere ----------
 async function saveFile(name, text, mime) {
   const blob = new Blob([text], { type: mime });
@@ -921,6 +964,9 @@ $('cbGo').addEventListener('click', () => {
   st.day = c.target; st.comebackSeen = st.lastTrain; save(); renderHome();
 });
 $('cbSkip').addEventListener('click', () => { st.comebackSeen = st.lastTrain; save(); renderHome(); });
+$('hkBtn').addEventListener('click', sendToHealth);
+$('hkChk').addEventListener('change', e => { st.settings.health = e.target.checked; save(); });
+$('hkName').addEventListener('change', e => { st.settings.healthName = e.target.value.trim() || 'Log Sit-Ups'; e.target.value = st.settings.healthName; save(); });
 $('bkExport').addEventListener('click', exportBackup);
 $('bkFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) readImport(f); e.target.value = ''; });
 $('bkConfirm').addEventListener('click', confirmImport);
