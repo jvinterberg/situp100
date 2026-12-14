@@ -279,7 +279,7 @@ main{padding-bottom:96px}
 {
 // ---------- Plans: descending ladder sets, test at the end of each level ----------
 // ---------- App version: bump on every release ----------
-const APP_VERSION = '1.3.0', APP_DATE = '2026-12-12';
+const APP_VERSION = '1.3.1', APP_DATE = '2026-12-15';
 
 const S = (stage, sets) => ({ stage, sets }), T = (stage, test) => ({ stage, test });
 // Classic: Runtastic level 1 and 2 as recorded, plus a level 3 in the same style. Train every other day.
@@ -325,15 +325,45 @@ function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.g
 
 // ---------- Feedback: beep, vibration, voice ----------
 let ac = null;
-function unlockAudio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
-function beep(freq = 880, dur = 0.1) {
-  if (!st.settings.beep || !ac) return;
+// iOS: make Web Audio play even with the ring/silent switch off and alongside speech (Safari 16.4+)
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+// Fallback beeps as short WAV clips in <audio> elements, unlocked by the Start tap
+const BEEP_FREQS = [660, 880, 990, 1320], beepEls = {};
+function wavBeep(freq, dur) {
+  const rate = 22050, n = Math.round(rate * dur), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let k = 0; k < n; k++) { const env = Math.min(1, k / 200, (n - k) / 800); v.setInt16(44 + k * 2, Math.sin(2 * Math.PI * freq * k / rate) * env * 16000, true); }
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function unlockAudio() {
   try {
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.start(t); o.stop(t + dur);
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') ac.resume();
+    const src = ac.createBufferSource(); src.buffer = ac.createBuffer(1, 1, 22050); src.connect(ac.destination); src.start(0); // iOS unlock
   } catch (e) {}
+  try {
+    for (const f of BEEP_FREQS) {
+      if (!beepEls[f]) { beepEls[f] = new Audio(wavBeep(f, f === 1320 ? 0.22 : 0.14)); beepEls[f].preload = 'auto'; }
+      const a = beepEls[f]; a.muted = true; const pr = a.play(); if (pr) pr.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+    }
+  } catch (e) {}
+}
+function beep(freq = 880, dur = 0.1) {
+  if (!st.settings.beep) return;
+  try { if (ac && ac.state !== 'running') ac.resume(); } catch (e) {}
+  if (ac && ac.state === 'running') {
+    try {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+      o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(dur, 0.12));
+      o.start(t); o.stop(t + Math.max(dur, 0.12));
+      return;
+    } catch (e) {}
+  }
+  const a = beepEls[freq]; // Web Audio suspended or interrupted (common on iOS after speech): use the audio clip
+  if (a) { try { a.currentTime = 0; const pr = a.play(); if (pr) pr.catch(() => {}); } catch (e) {} }
 }
 function unlockSpeech() { // iOS only allows speech after an utterance started inside a tap
   if (!st.settings.voice || !('speechSynthesis' in window)) return;
@@ -484,7 +514,8 @@ function calibrate() {
 function liftAngle() { return st.settings.exercise === 'crunch' ? st.settings.liftCrunch : st.settings.lift; }
 function lowAngle() { return Math.max(8, liftAngle() * 0.45); }
 function noun() { return st.settings.exercise === 'crunch' ? 'crunches' : 'sit-ups'; }
-function setCall() { return `${w.sets[w.setIdx]} ${noun()}`; }
+function isLastSet() { return w.sets.length > 1 && w.setIdx === w.sets.length - 1; }
+function setCall() { return `${isLastSet() ? 'Last set. ' : ''}${w.sets[w.setIdx]} ${noun()}`; }
 function onRep() {
   if (!w || w.phase !== 'work') return;
   w.reps++; w.total++; beep(880, 0.07); buzz(40);
@@ -493,7 +524,7 @@ function onRep() {
   if (w.mode === 'train' && !w.overtime && w.reps >= w.sets[w.setIdx]) {
     if (last) { // last set: goal reached, keep counting until the user taps Finish
       w.overtime = true; w.best = Math.max(w.best, w.reps); beep(1320, 0.2); buzz(200);
-      speakAfter('Training done. Keep going, or tap Finish.', 900);
+      speakAfter('Training done. Keep going, or slide to finish.', 900);
     } else endSet();
   }
   renderWork();
@@ -501,7 +532,8 @@ function onRep() {
 function endSet() {
   w.best = Math.max(w.best, w.reps); beep(1320, 0.2); buzz(200);
   w.phase = 'rest'; w.restLeft = st.settings.rest;
-  speakAfter(`Set done. Rest ${w.restLeft} seconds.`, 900); renderWork();
+  const lastNext = w.setIdx + 1 === w.sets.length - 1;
+  speakAfter(`Set done. Rest ${w.restLeft} seconds.${lastNext ? ' Last set next.' : ''}`, 900); renderWork();
   w.timer = setInterval(() => {
     w.restLeft--;
     if (w.restLeft > 0 && w.restLeft <= 3) beep(660, 0.08);
@@ -520,7 +552,7 @@ function renderWork() {
   if (!w) return;
   const train = w.mode === 'train';
   const label = { calib: 'Get ready', rest: 'Rest',
-    work: train ? `Set ${w.setIdx + 1} of ${w.sets.length}` : w.mode === 'test' ? `Test: goal ${w.target}` : 'Max test' };
+    work: train ? (isLastSet() ? `Last set (${w.setIdx + 1} of ${w.sets.length})` : `Set ${w.setIdx + 1} of ${w.sets.length}`) : w.mode === 'test' ? `Test: goal ${w.target}` : 'Max test' };
   $('phase').textContent = label[w.phase];
   if (w.phase === 'work') { $('cnt').textContent = w.reps; $('tgt').textContent = train ? (w.overtime ? `of ${w.sets[w.setIdx]} · keep going` : `of ${w.sets[w.setIdx]}`) : w.mode === 'test' ? `of ${w.target}` : 'reps'; }
   if (w.phase === 'rest') { $('cnt').textContent = w.restLeft; $('tgt').textContent = 'sec rest · tap to skip'; }

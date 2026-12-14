@@ -56,6 +56,10 @@ The version is shown at the bottom of Settings and set in `APP_VERSION` at the t
 
 ## Changelog
 
+### 1.3.1 – 2026-12-15
+- Beeps work on iPhone: Web Audio is set to the playback audio session (plays with the silent switch on and alongside speech), is resumed before each beep, and falls back to short audio clips when iOS has suspended it.
+- The last set is announced ("Last set next" in the rest before it, "Last set" when it starts) and shown on screen.
+
 ### 1.3.0 – 2026-12-12
 - Apple Health (iPhone and iPad only): after a workout, *Add to Apple Health* runs a Shortcuts shortcut (default name *Log Sit-Ups*) with the workout length in minutes, which logs a Core Training workout. Setup steps are under Settings → Apple Health. The option is hidden on Android and desktop.
 - Workout screen fits short phone screens, so the slider is always visible.
